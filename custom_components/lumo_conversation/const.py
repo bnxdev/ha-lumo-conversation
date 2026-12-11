@@ -2,7 +2,7 @@
 
 import logging
 
-DOMAIN = "lumo"
+DOMAIN = "lumo_conversation"
 LOGGER = logging.getLogger(__package__)
 
 BASE_URL = "https://lumo-api.proton.me/v1"

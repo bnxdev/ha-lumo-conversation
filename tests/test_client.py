@@ -7,7 +7,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 import pytest
 
-from custom_components.lumo.client import LumoApiError, LumoAuthError, LumoClient
+from custom_components.lumo_conversation.client import LumoApiError, LumoAuthError, LumoClient
 
 pytestmark = pytest.mark.usefixtures("socket_enabled")
 

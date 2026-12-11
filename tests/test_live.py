@@ -25,7 +25,7 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import intent, llm
 from homeassistant.setup import async_setup_component
 
-from custom_components.lumo.const import DOMAIN
+from custom_components.lumo_conversation.const import DOMAIN
 
 API_KEY = os.environ.get("LUMO_API_KEY")
 
@@ -90,14 +90,14 @@ async def test_live_turn_on_light(hass: HomeAssistant) -> None:
     connector = aiohttp.TCPConnector(resolver=_RealResolver())
     async with aiohttp.ClientSession(connector=connector) as session:
         with patch(
-            "custom_components.lumo.async_get_clientsession", return_value=session
+            "custom_components.lumo_conversation.async_get_clientsession", return_value=session
         ):
             assert await hass.config_entries.async_setup(entry.entry_id)
             await hass.async_block_till_done()
 
         result = await conversation.async_converse(
             hass, "Turn on the kitchen light", None, Context(),
-            agent_id="conversation.proton_lumo",
+            agent_id="conversation.proton_lumo_conversation",
         )
 
     print("Lumo said:", result.response.speech)

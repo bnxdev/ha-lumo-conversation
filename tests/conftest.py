@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
 
-from custom_components.lumo.const import DOMAIN
+from custom_components.lumo_conversation.const import DOMAIN
 
 
 @pytest.fixture(autouse=True)
@@ -50,7 +50,7 @@ def fake_stream():
     """Patch the streaming call of the client."""
     fake = FakeStream()
     with patch(
-        "custom_components.lumo.client.LumoClient.async_stream_chat",
+        "custom_components.lumo_conversation.client.LumoClient.async_stream_chat",
         side_effect=fake,
     ):
         yield fake
@@ -61,7 +61,7 @@ async def config_entry(hass: HomeAssistant) -> MockConfigEntry:
     """Set up the integration with the Assist API enabled."""
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Proton Lumo",
+        title="Proton Lumo Conversation",
         data={CONF_API_KEY: "test-key"},
         options={CONF_LLM_HASS_API: [llm.LLM_API_ASSIST], "chat_model": "lumo-lite"},
     )

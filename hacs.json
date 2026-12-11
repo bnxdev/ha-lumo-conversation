@@ -1,6 +1,6 @@
 {
-  "name": "Proton Lumo",
+  "name": "Proton Lumo Conversation",
   "homeassistant": "2025.8.0",
   "zip_release": true,
-  "filename": "lumo.zip"
+  "filename": "lumo_conversation.zip"
 }

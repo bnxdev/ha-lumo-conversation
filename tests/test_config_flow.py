@@ -11,15 +11,15 @@ from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.lumo.client import (
+from custom_components.lumo_conversation.client import (
     LumoApiError,
     LumoAuthError,
     LumoConnectionError,
 )
-from custom_components.lumo.const import DOMAIN
+from custom_components.lumo_conversation.const import DOMAIN
 
-VALIDATE = "custom_components.lumo.client.LumoClient.async_validate_key"
-LIST_MODELS = "custom_components.lumo.client.LumoClient.async_list_models"
+VALIDATE = "custom_components.lumo_conversation.client.LumoClient.async_validate_key"
+LIST_MODELS = "custom_components.lumo_conversation.client.LumoClient.async_list_models"
 
 
 async def test_user_flow(hass: HomeAssistant) -> None:
@@ -30,7 +30,7 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.FORM
 
     with patch(VALIDATE), patch(
-        "custom_components.lumo.async_setup_entry", return_value=True
+        "custom_components.lumo_conversation.async_setup_entry", return_value=True
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_API_KEY: " key "}

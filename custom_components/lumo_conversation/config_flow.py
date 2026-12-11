@@ -97,7 +97,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
             errors = await _async_validate_key(self.hass, api_key)
             if not errors:
                 return self.async_create_entry(
-                    title="Proton Lumo",
+                    title="Proton Lumo Conversation",
                     data={CONF_API_KEY: api_key},
                     options=DEFAULT_OPTIONS,
                 )

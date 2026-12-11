@@ -9,12 +9,12 @@ from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import intent
 
-from custom_components.lumo.client import LumoApiError, LumoAuthError
-from custom_components.lumo.const import DOMAIN
+from custom_components.lumo_conversation.client import LumoApiError, LumoAuthError
+from custom_components.lumo_conversation.const import DOMAIN
 
 from .conftest import text_chunk
 
-AGENT = "conversation.proton_lumo"
+AGENT = "conversation.proton_lumo_conversation"
 
 
 async def test_text_reply(hass: HomeAssistant, config_entry, fake_stream) -> None:
