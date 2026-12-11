@@ -17,17 +17,17 @@ jobs:
 
       - name: Check that the tag matches the manifest version
         run: |
-          manifest="$(jq -r .version custom_components/lumo/manifest.json)"
+          manifest="$(jq -r .version custom_components/lumo_conversation/manifest.json)"
           if [ "v$manifest" != "$GITHUB_REF_NAME" ]; then
             echo "Tag $GITHUB_REF_NAME does not match manifest version $manifest" >&2
             exit 1
           fi
 
       - name: Build the release archive
-        run: cd custom_components/lumo && zip -r "$GITHUB_WORKSPACE/lumo.zip" . -x '*__pycache__*'
+        run: cd custom_components/lumo_conversation && zip -r "$GITHUB_WORKSPACE/lumo_conversation.zip" . -x '*__pycache__*'
 
       - name: Publish the release
         uses: softprops/action-gh-release@v3
         with:
-          files: lumo.zip
+          files: lumo_conversation.zip
           generate_release_notes: true
