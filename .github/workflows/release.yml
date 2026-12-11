@@ -1,0 +1,33 @@
+name: Release
+
+# Runs when a version tag such as v0.1.0 is pushed.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the manifest version
+        run: |
+          manifest="$(jq -r .version custom_components/lumo/manifest.json)"
+          if [ "v$manifest" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $manifest" >&2
+            exit 1
+          fi
+
+      - name: Build the release archive
+        run: cd custom_components/lumo && zip -r "$GITHUB_WORKSPACE/lumo.zip" . -x '*__pycache__*'
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: lumo.zip
+          generate_release_notes: true

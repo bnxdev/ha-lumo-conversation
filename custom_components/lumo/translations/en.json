@@ -1,0 +1,61 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Proton Lumo",
+        "description": "Create a key in Lumo under API > API keys and paste it here.",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Update the Lumo API key",
+        "description": "The Lumo API rejected the saved key. Enter a new one.",
+        "data": {
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "The Lumo API rejected this key.",
+      "cannot_connect": "Could not reach the Lumo API.",
+      "rate_limited": "The Lumo API is rate limiting this key. Try again in a moment.",
+      "api_error": "The Lumo API returned an error. See the log for details."
+    },
+    "abort": {
+      "already_configured": "This API key is already set up.",
+      "reauth_successful": "The API key was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Model",
+          "prompt": "Instructions",
+          "llm_hass_api": "Control Home Assistant",
+          "reasoning_effort": "Reasoning effort",
+          "web_search": "Web search",
+          "max_tokens": "Maximum response tokens"
+        },
+        "data_description": {
+          "prompt": "How Lumo should behave. Templates are supported.",
+          "llm_hass_api": "The Home Assistant APIs Lumo may use. Leave empty for a chat-only agent.",
+          "reasoning_effort": "More reasoning gives better answers to hard questions, but slower replies and higher cost. Not every model supports every level.",
+          "web_search": "Let Lumo search the web while answering.",
+          "max_tokens": "Leave empty to use the model's own limit. The model's reasoning counts towards the limit, so a low value can leave no room for the answer."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "None",
+        "medium": "Medium",
+        "high": "High",
+        "max": "Max"
+      }
+    }
+  }
+}

@@ -1,0 +1,142 @@
+"""Tests for the Lumo API client against a local fake server."""
+
+from __future__ import annotations
+
+import aiohttp
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+import pytest
+
+from custom_components.lumo.client import LumoApiError, LumoAuthError, LumoClient
+
+pytestmark = pytest.mark.usefixtures("socket_enabled")
+
+SSE_BODY = (
+    b'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n'
+    b"event: chat.tool_call\n"
+    b'data: {"id":"t1","name":"web_search"}\r\n\r\n'
+    b": keep-alive\n\n"
+    b'data: {"choices":[{"delta":{"content":"lo"},"finish_reason":"stop"}],'
+    b'"usage":{"prompt_tokens":1,"completion_tokens":2}}\n\n'
+    b"data: [DONE]\n\n"
+    b'data: {"choices":[{"delta":{"content":"ignored"}}]}\n\n'
+)
+
+
+async def _serve(handler):
+    app = web.Application()
+    app.router.add_post("/v1/chat/completions", handler)
+    app.router.add_get("/v1/models", handler)
+    server = TestServer(app)
+    await server.start_server()
+    return server
+
+
+async def test_stream_parsing() -> None:
+    """Chunks are parsed across arbitrary splits and extra events are skipped."""
+    seen = {}
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        seen["auth"] = request.headers["Authorization"]
+        seen["body"] = await request.json()
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        # Deliberately awkward chunk boundaries.
+        for i in range(0, len(SSE_BODY), 7):
+            await resp.write(SSE_BODY[i : i + 7])
+        return resp
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+        chunks = [c async for c in client.async_stream_chat({"model": "lumo-lite"})]
+    await server.close()
+
+    assert seen["auth"] == "Bearer pst_k"
+    assert seen["body"] == {"model": "lumo-lite", "stream": True}
+    assert [c["choices"][0]["delta"]["content"] for c in chunks] == ["Hel", "lo"]
+    assert chunks[1]["usage"]["completion_tokens"] == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "exc", "message"),
+    [
+        (429, {"Code": 2011, "Error": "This account has no Lumo API credit remaining", "Details": {}}, LumoApiError, "no Lumo API credit"),
+        (401, {"Code": 0, "Error": "A valid Lumo API key is required", "Details": {}}, LumoAuthError, "A valid Lumo API key is required"),
+        (429, {"error": {"message": "slow down"}}, LumoApiError, "slow down"),
+    ],
+)
+async def test_errors(status, body, exc, message) -> None:
+    """Error bodies in both known formats are turned into exceptions."""
+
+    async def handler(request: web.Request) -> web.Response:
+        return web.json_response(body, status=status)
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+        with pytest.raises(exc, match=message):
+            await client.async_validate_key()
+        with pytest.raises(exc, match=message):
+            async for _ in client.async_stream_chat({"model": "lumo-lite"}):
+                pass
+    await server.close()
+
+
+async def test_list_models() -> None:
+    """Archived and non-chat models are left out."""
+
+    async def handler(request: web.Request) -> web.Response:
+        return web.json_response(
+            {
+                "data": [
+                    {"id": "lumo-lite", "archived": False, "capabilities": {"completion_chat": True}},
+                    {"id": "old", "archived": True, "capabilities": {"completion_chat": True}},
+                    {"id": "embed", "archived": False, "capabilities": {"completion_chat": False}},
+                ]
+            }
+        )
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+        models = await client.async_list_models()
+    await server.close()
+
+    assert [m["id"] for m in models] == ["lumo-lite"]
+
+
+async def test_validate_key_uses_models_endpoint() -> None:
+    """The key check is one GET to the models endpoint and nothing else."""
+    requests = []
+
+    async def handler(request: web.Request) -> web.Response:
+        requests.append((request.method, request.path, request.headers["Authorization"]))
+        return web.json_response({"data": []})
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        await LumoClient(session, "pst_k", str(server.make_url("/v1"))).async_validate_key()
+    await server.close()
+
+    assert requests == [("GET", "/v1/models", "Bearer pst_k")]
+
+
+async def test_validate_key_refuses_unprefixed_key() -> None:
+    """A key without the prefix is refused without any request.
+
+    The models endpoint would answer such a key as an anonymous request.
+    """
+    requests = []
+
+    async def handler(request: web.Request) -> web.Response:
+        requests.append(request.path)
+        return web.json_response({"data": []})
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        with pytest.raises(LumoAuthError):
+            await LumoClient(session, "k", str(server.make_url("/v1"))).async_validate_key()
+    await server.close()
+
+    assert requests == []

@@ -1,0 +1,21 @@
+{
+  "domain": "lumo",
+  "name": "Proton Lumo",
+  "after_dependencies": [
+    "assist_pipeline",
+    "intent"
+  ],
+  "codeowners": [
+    "@bnxdev"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "conversation"
+  ],
+  "documentation": "https://github.com/bnxdev/lumo-ha",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/bnxdev/lumo-ha/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

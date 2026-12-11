@@ -1,0 +1,117 @@
+"""Tests for the Lumo config and options flows."""
+
+from __future__ import annotations
+
+from unittest.mock import patch
+
+import pytest
+
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+
+from custom_components.lumo.client import (
+    LumoApiError,
+    LumoAuthError,
+    LumoConnectionError,
+)
+from custom_components.lumo.const import DOMAIN
+
+VALIDATE = "custom_components.lumo.client.LumoClient.async_validate_key"
+LIST_MODELS = "custom_components.lumo.client.LumoClient.async_list_models"
+
+
+async def test_user_flow(hass: HomeAssistant) -> None:
+    """A working key creates the entry with default options."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+
+    with patch(VALIDATE), patch(
+        "custom_components.lumo.async_setup_entry", return_value=True
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: " key "}
+        )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_API_KEY: "key"}
+    assert result["options"]["chat_model"] == "lumo-lite"
+    assert result["options"][CONF_LLM_HASS_API] == ["assist"]
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (LumoAuthError("x"), "invalid_auth"),
+        (LumoConnectionError("x"), "cannot_connect"),
+        (LumoApiError("x", 429), "rate_limited"),
+        (LumoApiError("x", 500), "api_error"),
+    ],
+)
+async def test_user_flow_errors(hass: HomeAssistant, error, expected) -> None:
+    """Each failure shows its own message and the form stays open."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    with patch(VALIDATE, side_effect=error):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "key"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": expected}
+
+
+async def test_reauth(hass: HomeAssistant, config_entry) -> None:
+    """Reauthentication replaces the stored key."""
+    result = await config_entry.start_reauth_flow(hass)
+    assert result["step_id"] == "reauth_confirm"
+
+    with patch(VALIDATE):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "new-key"}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert config_entry.data[CONF_API_KEY] == "new-key"
+
+
+async def test_options_flow(hass: HomeAssistant, config_entry) -> None:
+    """Options are saved, and clearing the API list makes the agent chat only."""
+    models = [{"id": "lumo-lite", "name": "Lumo Lite"}, {"id": "apertus-15"}]
+    with patch(LIST_MODELS, return_value=models):
+        result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "chat_model": "apertus-15",
+            "prompt": "Be brief.",
+            CONF_LLM_HASS_API: [],
+            "reasoning_effort": "medium",
+            "web_search": True,
+            "max_tokens": 200.0,
+        },
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options == {
+        "chat_model": "apertus-15",
+        "prompt": "Be brief.",
+        "reasoning_effort": "medium",
+        "web_search": True,
+        "max_tokens": 200,
+    }
+
+
+async def test_options_flow_without_model_list(hass: HomeAssistant, config_entry) -> None:
+    """The form still opens when the model list cannot be fetched."""
+    with patch(LIST_MODELS, side_effect=LumoConnectionError("down")):
+        result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM

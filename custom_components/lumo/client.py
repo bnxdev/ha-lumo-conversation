@@ -1,0 +1,211 @@
+"""Minimal async client for the Proton Lumo API.
+
+The Lumo API follows the OpenAI chat completions schema, so only the two
+endpoints the integration needs are implemented here. It has no dependency on
+Home Assistant, which keeps it easy to test on its own.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncGenerator
+import json
+from typing import Any
+
+import aiohttp
+
+from .const import BASE_URL
+
+CONNECT_TIMEOUT = 10
+# Longest silence tolerated between two chunks of a response.
+READ_TIMEOUT = 120
+
+# Every Lumo API key starts with this.
+API_KEY_PREFIX = "pst_"
+
+
+class LumoError(Exception):
+    """Base error for the Lumo API."""
+
+
+class LumoConnectionError(LumoError):
+    """The API could not be reached."""
+
+
+class LumoAuthError(LumoError):
+    """The API key was rejected."""
+
+
+class LumoApiError(LumoError):
+    """The API returned an error."""
+
+    def __init__(
+        self, message: str, status: int | None = None, code: int | None = None
+    ) -> None:
+        """Initialize the error with the HTTP status and Proton's error code."""
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
+def _error_message(body: str, status: int) -> str:
+    """Extract a readable message from an error body."""
+    try:
+        data = json.loads(body)
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        # Proton style: {"Code": 0, "Error": "...", "Details": {}}
+        if isinstance(data.get("Error"), str):
+            return data["Error"]
+        # OpenAI style: {"error": {"message": "..."}}
+        error = data.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            return error["message"]
+        if isinstance(error, str):
+            return error
+        if isinstance(data.get("message"), str):
+            return data["message"]
+    return body.strip()[:200] or f"HTTP {status}"
+
+
+def _error_code(body: str) -> int | None:
+    """Extract Proton's numeric error code from an error body."""
+    try:
+        code = json.loads(body).get("Code")
+    except (ValueError, AttributeError):
+        return None
+    return code if isinstance(code, int) else None
+
+
+async def _raise_for_status(resp: aiohttp.ClientResponse) -> None:
+    """Raise the matching LumoError for an unsuccessful response."""
+    if resp.status < 400:
+        return
+    body = await resp.text()
+    message = _error_message(body, resp.status)
+    if resp.status in (401, 403):
+        raise LumoAuthError(message)
+    raise LumoApiError(message, resp.status, _error_code(body))
+
+
+class LumoClient:
+    """Client for the Proton Lumo API."""
+
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        api_key: str,
+        base_url: str = BASE_URL,
+    ) -> None:
+        """Initialize the client."""
+        self._session = session
+        self._api_key = api_key
+        self._base_url = base_url.rstrip("/")
+
+    @property
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._api_key}"}
+
+    async def async_list_models(self) -> list[dict[str, Any]]:
+        """Return the models that can be used for chat, skipping archived ones."""
+        try:
+            async with self._session.get(
+                f"{self._base_url}/models",
+                headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=CONNECT_TIMEOUT),
+            ) as resp:
+                await _raise_for_status(resp)
+                data = await resp.json(content_type=None)
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise LumoConnectionError(str(err) or type(err).__name__) from err
+        except ValueError as err:
+            raise LumoApiError("Invalid response from the Lumo API") from err
+
+        models = data.get("data", []) if isinstance(data, dict) else data
+        return [
+            model
+            for model in models or []
+            if isinstance(model, dict)
+            and model.get("id")
+            and not model.get("archived")
+            and (model.get("capabilities") or {}).get("completion_chat", True)
+        ]
+
+    async def async_validate_key(self) -> None:
+        """Check the API key with the models endpoint, which is free of charge.
+
+        The endpoint rejects a wrong key with 401, but only when the key has
+        the usual prefix: anything else is treated as an anonymous request and
+        answered normally. Such keys are refused here, as the chat endpoint
+        would refuse them.
+        """
+        if not self._api_key.startswith(API_KEY_PREFIX):
+            raise LumoAuthError("A valid Lumo API key is required")
+        await self.async_list_models()
+
+    async def async_stream_chat(
+        self, payload: dict[str, Any]
+    ) -> AsyncGenerator[dict[str, Any]]:
+        """Send a chat completion request and yield the streamed chunks.
+
+        Only OpenAI style chunks (objects with ``choices`` or ``usage``) are
+        yielded. Lumo specific events, such as the progress of server-side
+        tools, are skipped.
+        """
+        try:
+            async with self._session.post(
+                f"{self._base_url}/chat/completions",
+                headers={**self._headers, "Accept": "text/event-stream"},
+                json={**payload, "stream": True},
+                timeout=aiohttp.ClientTimeout(
+                    total=None, sock_connect=CONNECT_TIMEOUT, sock_read=READ_TIMEOUT
+                ),
+            ) as resp:
+                await _raise_for_status(resp)
+                async for data in _iter_sse_data(resp):
+                    if data == "[DONE]":
+                        return
+                    try:
+                        chunk = json.loads(data)
+                    except ValueError:
+                        continue
+                    if not isinstance(chunk, dict):
+                        continue
+                    if "choices" not in chunk and (
+                        "error" in chunk or "Error" in chunk
+                    ):
+                        raise LumoApiError(
+                            _error_message(data, resp.status),
+                            code=_error_code(data),
+                        )
+                    if "choices" in chunk or "usage" in chunk:
+                        yield chunk
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise LumoConnectionError(str(err) or type(err).__name__) from err
+
+
+async def _iter_sse_data(resp: aiohttp.ClientResponse) -> AsyncGenerator[str]:
+    """Yield the data payload of each server-sent event.
+
+    The body is split by hand instead of with ``readline`` because a single
+    event can be larger than aiohttp's line limit.
+    """
+    buffer = b""
+    data_lines: list[str] = []
+    async for part in resp.content.iter_any():
+        buffer += part
+        while (pos := buffer.find(b"\n")) != -1:
+            line = buffer[:pos].rstrip(b"\r").decode("utf-8", errors="replace")
+            buffer = buffer[pos + 1 :]
+            if not line:
+                if data_lines:
+                    yield "\n".join(data_lines)
+                    data_lines = []
+            elif line.startswith("data:"):
+                data_lines.append(line[5:].removeprefix(" "))
+            # "event:", "id:", "retry:" and comment lines are ignored.
+    tail = buffer.rstrip(b"\r").decode("utf-8", errors="replace")
+    if tail.startswith("data:"):
+        data_lines.append(tail[5:].removeprefix(" "))
+    if data_lines:
+        yield "\n".join(data_lines)
