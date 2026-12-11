@@ -15,13 +15,30 @@ A custom integration that adds [Proton Lumo](https://lumo.proton.me) as a conver
 ## Requirements
 
 - Home Assistant 2025.8 or newer (tested on 2026.12).
-- A Lumo API key. API access needs a Proton plan that includes it (Lumo Ultra, Proton Visionary, Lumo Professional or Proton Workspace Premium). Create the key in Lumo under **API > API keys**. Usage is billed per token.
+- A Lumo API key.
+  - Create the key in Lumo under **API > API keys**. Usage is billed per token.
+  - API access needs a Proton plan that includes it (Lumo Ultra, Proton Visionary, Lumo Professional or Proton Workspace Premium).
 
 ## Install
 
-**HACS:** add this repository as a custom repository of type *Integration*, install *Proton Lumo Conversation*, then restart Home Assistant.
+**Home Assistant 2026.11 and later:**
 
-**Manual:** copy `custom_components/lumo_conversation` into the `custom_components` folder of your Home Assistant configuration, then restart.
+1. Go to **Settings > Marketplace > Add from link**.
+2. Paste this repository's URL.
+3. Find "**Proton Lumo Conversation**" in the Marketplace list.
+4. Install, and follow the "Set up" instructions below.
+
+**Home Assistant 2026.10 and earlier:**
+
+1. Go to **HACS > 3 dots top right > Custom repositories**.
+2. Paste this repository's URL.
+3. For "**Type**" select "**Integration**"
+4. 3. Find "**Proton Lumo Conversation**" in the store list.
+4. Install, and follow the "Set up" instructions below.
+
+**Manual:**
+
+1. Copy `custom_components/lumo_conversation` into the `custom_components` folder of your Home Assistant configuration, then restart.
 
 ## Set up
 
