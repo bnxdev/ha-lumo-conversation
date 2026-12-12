@@ -3,14 +3,20 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
 
 from homeassistant.components import conversation
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.core import Context, HomeAssistant
-from homeassistant.helpers import intent
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import chat_session, intent
 
+from custom_components.lumo_conversation import conversation as conv_mod
 from custom_components.lumo_conversation.client import LumoApiError, LumoAuthError
-from custom_components.lumo_conversation.const import DOMAIN
+from custom_components.lumo_conversation.const import DOMAIN, MAX_TOOL_ITERATIONS
 
 from .conftest import text_chunk
 
@@ -194,3 +200,297 @@ async def test_options_reach_the_request(
     assert payload["max_tokens"] == 300
     assert payload["tools"] == [{"name": "web_search"}]
     assert "Be brief." in payload["messages"][0]["content"]
+
+
+async def test_image_attachment_encoded_once_across_tool_iterations(
+    hass: HomeAssistant, config_entry, fake_stream, tmp_path: Path
+) -> None:
+    """Image attachments are base64-encoded and not re-read on tool iterations."""
+    image_path = tmp_path / "photo.png"
+    image_path.write_bytes(b"\x89PNG\r\n\x1a\nfake")
+
+    fake_stream.responses = [
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": "call_img",
+                                    "function": {
+                                        "name": "HassTurnOn",
+                                        "arguments": '{"name": "lamp"}',
+                                    },
+                                }
+                            ]
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ]
+            }
+        ],
+        [text_chunk("Looks bright", "stop")],
+    ]
+
+    with (
+        patch.object(
+            conv_mod, "_encode_attachment", wraps=conv_mod._encode_attachment
+        ) as encode_spy,
+        chat_session.async_get_chat_session(hass) as session,
+        conversation.async_get_chat_log(hass, session) as chat_log,
+    ):
+        chat_log.async_add_user_content(
+            conversation.UserContent(
+                content="What is in this image?",
+                attachments=[
+                    conversation.Attachment(
+                        media_content_id="media-source://local/photo.png",
+                        mime_type="image/png",
+                        path=image_path,
+                    )
+                ],
+            )
+        )
+        result = await conversation.async_converse(
+            hass,
+            "What is in this image?",
+            session.conversation_id,
+            Context(),
+            agent_id=AGENT,
+        )
+
+    assert result.response.speech["plain"]["speech"] == "Looks bright"
+    assert encode_spy.call_count == 1
+    user_msg = fake_stream.payloads[0]["messages"][1]
+    assert user_msg["role"] == "user"
+    assert user_msg["content"][0] == {"type": "text", "text": "What is in this image?"}
+    assert user_msg["content"][1]["type"] == "image_url"
+    assert user_msg["content"][1]["image_url"]["url"].startswith(
+        "data:image/png;base64,"
+    )
+
+
+async def test_non_image_attachment_rejected(
+    hass: HomeAssistant, config_entry, fake_stream, tmp_path: Path
+) -> None:
+    """Non-image attachments return an error without calling the API."""
+    pdf_path = tmp_path / "doc.pdf"
+    pdf_path.write_bytes(b"%PDF-1.4")
+
+    with (
+        chat_session.async_get_chat_session(hass) as session,
+        conversation.async_get_chat_log(hass, session) as chat_log,
+    ):
+        chat_log.async_add_user_content(
+            conversation.UserContent(
+                content="Read this",
+                attachments=[
+                    conversation.Attachment(
+                        media_content_id="media-source://local/doc.pdf",
+                        mime_type="application/pdf",
+                        path=pdf_path,
+                    )
+                ],
+            )
+        )
+        result = await conversation.async_converse(
+            hass,
+            "Read this",
+            session.conversation_id,
+            Context(),
+            agent_id=AGENT,
+        )
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert "image attachments" in result.response.speech["plain"]["speech"]
+    assert fake_stream.payloads == []
+
+
+async def test_oversized_image_attachment_rejected(
+    hass: HomeAssistant, config_entry, fake_stream, tmp_path: Path, monkeypatch
+) -> None:
+    """Oversized image attachments are rejected via both stat() and bounded read."""
+    monkeypatch.setattr(conv_mod, "MAX_ATTACHMENT_BYTES", 16)
+    big_path = tmp_path / "huge.png"
+    big_path.write_bytes(b"\x00" * 32)
+
+    with pytest.raises(HomeAssistantError, match="size limit"):
+        conv_mod._encode_attachment(big_path, "image/png")
+
+    # Simulate a file that reports a small stat size (e.g. grows during read).
+    class _SmallStat:
+        st_size = 0
+
+    monkeypatch.setattr(Path, "stat", lambda self: _SmallStat())
+    with pytest.raises(HomeAssistantError, match="size limit"):
+        conv_mod._encode_attachment(big_path, "image/png")
+
+
+async def test_missing_image_attachment_raises_ha_error(tmp_path: Path) -> None:
+    """Missing or unreadable attachment files raise HomeAssistantError."""
+    missing_path = tmp_path / "missing.png"
+
+    with pytest.raises(HomeAssistantError, match="Could not read attachment"):
+        conv_mod._encode_attachment(missing_path, "image/png")
+
+
+async def test_max_tool_iterations_exhausted(
+    hass: HomeAssistant, config_entry, fake_stream
+) -> None:
+    """Exceeding MAX_TOOL_ITERATIONS returns a clear error instead of silent failure."""
+    tool_turn = [
+        {
+            "choices": [
+                {
+                    "delta": {
+                        "tool_calls": [
+                            {
+                                "index": 0,
+                                "id": "call_loop",
+                                "function": {
+                                    "name": "HassTurnOn",
+                                    "arguments": '{"name": "lamp"}',
+                                },
+                            }
+                        ]
+                    },
+                    "finish_reason": "tool_calls",
+                }
+            ]
+        }
+    ]
+    fake_stream.responses = [tool_turn for _ in range(MAX_TOOL_ITERATIONS)]
+
+    result = await conversation.async_converse(
+        hass, "loop forever", None, Context(), agent_id=AGENT
+    )
+
+    assert len(fake_stream.payloads) == MAX_TOOL_ITERATIONS
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert f"maximum of {MAX_TOOL_ITERATIONS} tool calls" in (
+        result.response.speech["plain"]["speech"]
+    )
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        [],
+        [{"choices": [{"delta": {"role": "assistant", "content": ""}, "finish_reason": "stop"}]}],
+    ],
+)
+async def test_empty_stream_returns_error(
+    hass: HomeAssistant, config_entry, fake_stream, chunks
+) -> None:
+    """Streams with no text or tool calls return an error."""
+    fake_stream.responses = [chunks]
+
+    result = await conversation.async_converse(
+        hass, "hi", None, Context(), agent_id=AGENT
+    )
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert "empty response" in result.response.speech["plain"]["speech"]
+
+
+async def test_reasoning_tokens_forwarded_to_thinking_content(
+    hass: HomeAssistant, config_entry, fake_stream
+) -> None:
+    """Reasoning tokens are stored in thinking_content while content is spoken."""
+    fake_stream.responses = [
+        [
+            {"choices": [{"delta": {"reasoning_content": "Step 1. "}}]},
+            {"choices": [{"delta": {"reasoning": "Step 2."}}]},
+            text_chunk("The answer is 42.", "stop"),
+        ]
+    ]
+
+    with (
+        chat_session.async_get_chat_session(hass) as session,
+        conversation.async_get_chat_log(hass, session) as chat_log,
+    ):
+        result = await conversation.async_converse(
+            hass,
+            "what is the answer?",
+            session.conversation_id,
+            Context(),
+            agent_id=AGENT,
+        )
+
+    assert result.response.response_type == intent.IntentResponseType.ACTION_DONE
+    assert result.response.speech["plain"]["speech"] == "The answer is 42."
+    assistant_msg = chat_log.content[-1]
+    assert isinstance(assistant_msg, conversation.AssistantContent)
+    if hasattr(assistant_msg, "thinking_content"):
+        assert assistant_msg.thinking_content == "Step 1. Step 2."
+
+
+@pytest.mark.parametrize(
+    ("finish_reason", "expected_substr"),
+    [
+        ("length", "ran out of response tokens while reasoning"),
+        ("stop", "reasoning without an answer"),
+    ],
+)
+async def test_reasoning_only_stream_returns_error(
+    hass: HomeAssistant, config_entry, fake_stream, finish_reason, expected_substr
+) -> None:
+    """Reasoning-only streams do not return a silent blank response."""
+    fake_stream.responses = [
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {"reasoning_content": "Thinking hard..."},
+                        "finish_reason": finish_reason,
+                    }
+                ]
+            }
+        ]
+    ]
+
+    result = await conversation.async_converse(
+        hass, "hard question", None, Context(), agent_id=AGENT
+    )
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert expected_substr in result.response.speech["plain"]["speech"]
+
+
+@pytest.mark.parametrize("bad_args", ["{not json", '["not", "a", "dict"]'])
+async def test_invalid_tool_call_arguments_return_error(
+    hass: HomeAssistant, config_entry, fake_stream, bad_args
+) -> None:
+    """Malformed or non-object tool arguments return a clean error."""
+    fake_stream.responses = [
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "index": 0,
+                                    "id": "call_bad",
+                                    "function": {
+                                        "name": "HassTurnOn",
+                                        "arguments": bad_args,
+                                    },
+                                }
+                            ]
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ]
+            }
+        ]
+    ]
+
+    result = await conversation.async_converse(
+        hass, "turn on lamp", None, Context(), agent_id=AGENT
+    )
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert "invalid arguments" in result.response.speech["plain"]["speech"]
