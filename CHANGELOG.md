@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-12-12
 
 - Add a reconfigure flow to update the Lumo API key proactively from the UI.
+- Cache the model list for 15 minutes per client session and shorten the options-flow model fetch timeout to 4 seconds.
 - Switch to `OptionsFlowWithReload` (removing the legacy config entry update listener) for Home Assistant 2026.12 compatibility.
 - Fix clearing the maximum response tokens option in the options flow.
 - Forward reasoning tokens to Home Assistant's thinking content and return clear errors when reasoning exhausts `max_tokens` or when the maximum tool-call iterations are reached.
