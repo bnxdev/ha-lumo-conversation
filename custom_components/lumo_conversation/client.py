@@ -19,6 +19,10 @@ CONNECT_TIMEOUT = 10
 # Longest silence tolerated between two chunks of a response.
 READ_TIMEOUT = 120
 
+# Bounds on response reading to protect against misbehaving servers.
+MAX_ERROR_BODY_BYTES = 64 * 1024
+MAX_SSE_EVENT_BYTES = 2 * 1024 * 1024
+
 # Every Lumo API key starts with this.
 API_KEY_PREFIX = "pst_"
 
@@ -77,11 +81,28 @@ def _error_code(body: str) -> int | None:
     return code if isinstance(code, int) else None
 
 
+async def _read_bounded(resp: aiohttp.ClientResponse, limit: int) -> bytes:
+    """Read at most ``limit`` bytes from a response body."""
+    chunks: list[bytes] = []
+    remaining = limit
+    while remaining > 0:
+        chunk = await resp.content.read(remaining)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
 async def _raise_for_status(resp: aiohttp.ClientResponse) -> None:
     """Raise the matching LumoError for an unsuccessful response."""
     if resp.status < 400:
         return
-    body = await resp.text()
+    raw_body = await _read_bounded(resp, MAX_ERROR_BODY_BYTES)
+    try:
+        body = raw_body.decode(resp.charset or "utf-8", errors="replace")
+    except LookupError:
+        body = raw_body.decode("utf-8", errors="replace")
     message = _error_message(body, resp.status)
     if resp.status in (401, 403):
         raise LumoAuthError(message)
@@ -122,9 +143,11 @@ class LumoClient:
             raise LumoApiError("Invalid response from the Lumo API") from err
 
         models = data.get("data", []) if isinstance(data, dict) else data
+        if not isinstance(models, list):
+            raise LumoApiError("Invalid response from the Lumo API")
         return [
             model
-            for model in models or []
+            for model in models
             if isinstance(model, dict)
             and model.get("id")
             and not model.get("archived")
@@ -188,24 +211,47 @@ async def _iter_sse_data(resp: aiohttp.ClientResponse) -> AsyncGenerator[str]:
     """Yield the data payload of each server-sent event.
 
     The body is split by hand instead of with ``readline`` because a single
-    event can be larger than aiohttp's line limit.
+    event can be larger than aiohttp's line limit, while still capping
+    line and event sizes to bound memory use.
     """
-    buffer = b""
+    buffer = bytearray()
+    start = 0
     data_lines: list[str] = []
+    event_bytes = 0
     async for part in resp.content.iter_any():
-        buffer += part
-        while (pos := buffer.find(b"\n")) != -1:
-            line = buffer[:pos].rstrip(b"\r").decode("utf-8", errors="replace")
-            buffer = buffer[pos + 1 :]
+        buffer.extend(part)
+        while (pos := buffer.find(b"\n", start)) != -1:
+            if pos - start > MAX_SSE_EVENT_BYTES:
+                raise LumoApiError("Lumo API event exceeded size limit")
+            raw_line = bytes(buffer[start:pos]).rstrip(b"\r")
+            start = pos + 1
+            line = raw_line.decode("utf-8", errors="replace")
             if not line:
                 if data_lines:
                     yield "\n".join(data_lines)
                     data_lines = []
+                    event_bytes = 0
             elif line.startswith("data:"):
+                event_bytes += len(raw_line)
+                if event_bytes > MAX_SSE_EVENT_BYTES:
+                    raise LumoApiError("Lumo API event exceeded size limit")
                 data_lines.append(line[5:].removeprefix(" "))
             # "event:", "id:", "retry:" and comment lines are ignored.
-    tail = buffer.rstrip(b"\r").decode("utf-8", errors="replace")
-    if tail.startswith("data:"):
-        data_lines.append(tail[5:].removeprefix(" "))
+        if start == len(buffer):
+            buffer.clear()
+            start = 0
+        elif start > 0:
+            del buffer[:start]
+            start = 0
+        if len(buffer) > MAX_SSE_EVENT_BYTES:
+            raise LumoApiError("Lumo API event exceeded size limit")
+    if buffer:
+        raw_tail = bytes(buffer).rstrip(b"\r")
+        tail = raw_tail.decode("utf-8", errors="replace")
+        if tail.startswith("data:"):
+            event_bytes += len(raw_tail)
+            if event_bytes > MAX_SSE_EVENT_BYTES:
+                raise LumoApiError("Lumo API event exceeded size limit")
+            data_lines.append(tail[5:].removeprefix(" "))
     if data_lines:
         yield "\n".join(data_lines)
