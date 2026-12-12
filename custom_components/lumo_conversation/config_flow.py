@@ -12,6 +12,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant, callback
@@ -32,7 +33,14 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .client import LumoApiError, LumoAuthError, LumoClient, LumoConnectionError, LumoError
+from .client import (
+    OPTIONS_MODELS_TIMEOUT,
+    LumoApiError,
+    LumoAuthError,
+    LumoClient,
+    LumoConnectionError,
+    LumoError,
+)
 from .const import (
     CONF_CHAT_MODEL,
     CONF_MAX_TOKENS,
@@ -128,6 +136,25 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reauth_confirm", data_schema=STEP_API_KEY_SCHEMA, errors=errors
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Allow updating the API key proactively."""
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            api_key = user_input[CONF_API_KEY].strip()
+            if api_key != entry.data.get(CONF_API_KEY):
+                self._async_abort_entries_match({CONF_API_KEY: api_key})
+            errors = await _async_validate_key(self.hass, api_key)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_API_KEY: api_key}
+                )
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=STEP_API_KEY_SCHEMA, errors=errors
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
@@ -135,7 +162,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
         return LumoOptionsFlow()
 
 
-class LumoOptionsFlow(OptionsFlow):
+class LumoOptionsFlow(OptionsFlowWithReload):
     """Options for the Lumo conversation agent."""
 
     async def async_step_init(
@@ -145,8 +172,10 @@ class LumoOptionsFlow(OptionsFlow):
         if user_input is not None:
             if not user_input.get(CONF_LLM_HASS_API):
                 user_input.pop(CONF_LLM_HASS_API, None)
-            if CONF_MAX_TOKENS in user_input:
-                user_input[CONF_MAX_TOKENS] = int(user_input[CONF_MAX_TOKENS])
+            if (max_tokens := user_input.get(CONF_MAX_TOKENS)) is None:
+                user_input.pop(CONF_MAX_TOKENS, None)
+            else:
+                user_input[CONF_MAX_TOKENS] = int(max_tokens)
             return self.async_create_entry(title="", data=user_input)
 
         options = self.config_entry.options
@@ -194,7 +223,9 @@ class LumoOptionsFlow(OptionsFlow):
     async def _async_model_options(self, current: str | None) -> list[SelectOptionDict]:
         """Build the model choices from the API, with a fixed list as fallback."""
         try:
-            models = await self.config_entry.runtime_data.async_list_models()
+            models = await self.config_entry.runtime_data.async_list_models(
+                use_cache=True, timeout=OPTIONS_MODELS_TIMEOUT
+            )
         except (LumoError, AttributeError) as err:
             LOGGER.debug("Could not fetch the Lumo model list: %s", err)
             models = []

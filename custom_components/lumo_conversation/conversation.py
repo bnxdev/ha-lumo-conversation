@@ -38,6 +38,8 @@ try:
 except ImportError:  # Older releases ship voluptuous-openapi instead.
     from voluptuous_openapi import convert as _schema_to_openapi
 
+MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -65,7 +67,22 @@ def _format_tool(
 
 def _encode_attachment(path: Path, mime_type: str) -> dict[str, Any]:
     """Read an image from disk into an image_url content part."""
-    data = base64.b64encode(path.read_bytes()).decode()
+    size_error = (
+        f"Attachment {path.name} exceeds the "
+        f"{MAX_ATTACHMENT_BYTES // (1024 * 1024)} MiB size limit"
+    )
+    try:
+        if path.stat().st_size > MAX_ATTACHMENT_BYTES:
+            raise HomeAssistantError(size_error)
+        with path.open("rb") as file:
+            raw = file.read(MAX_ATTACHMENT_BYTES + 1)
+    except OSError as err:
+        raise HomeAssistantError(
+            f"Could not read attachment {path.name}: {err}"
+        ) from err
+    if len(raw) > MAX_ATTACHMENT_BYTES:
+        raise HomeAssistantError(size_error)
+    data = base64.b64encode(raw).decode()
     return {
         "type": "image_url",
         "image_url": {"url": f"data:{mime_type};base64,{data}"},
@@ -157,6 +174,9 @@ async def _transform_stream(
     tool_calls: list[dict[str, Any]] = []
     slots: dict[int, dict[str, Any]] = {}
     started = False
+    has_content = False
+    has_thinking = False
+    finish_reason: str | None = None
 
     async for chunk in stream:
         if usage := chunk.get("usage"):
@@ -171,13 +191,24 @@ async def _transform_stream(
 
         if not (choices := chunk.get("choices")):
             continue
-        delta = choices[0].get("delta") or {}
+        choice = choices[0]
+        if choice_finish := choice.get("finish_reason"):
+            finish_reason = choice_finish
+        delta = choice.get("delta") or {}
 
         if not started:
             yield {"role": "assistant"}
             started = True
 
+        if reasoning := _text_from_delta(
+            delta.get("reasoning_content") or delta.get("reasoning")
+        ):
+            has_thinking = True
+            yield {"thinking_content": reasoning}
+
         if text := _text_from_delta(delta.get("content")):
+            if text.strip():
+                has_content = True
             yield {"content": text}
 
         for part in delta.get("tool_calls") or []:
@@ -207,10 +238,16 @@ async def _transform_stream(
             elif isinstance(arguments, dict):
                 call["arguments"] = json.dumps(arguments)
 
-    if not started:
-        raise HomeAssistantError("Lumo returned an empty response")
-
     if not tool_calls:
+        if not has_content:
+            if has_thinking and finish_reason == "length":
+                raise HomeAssistantError(
+                    "Lumo ran out of response tokens while reasoning. "
+                    "Increase or clear the maximum response tokens."
+                )
+            if has_thinking:
+                raise HomeAssistantError("Lumo returned reasoning without an answer")
+            raise HomeAssistantError("Lumo returned an empty response")
         return
 
     inputs: list[llm.ToolInput] = []
@@ -235,9 +272,7 @@ async def _transform_stream(
     yield {"tool_calls": inputs}
 
 
-class LumoConversationEntity(
-    conversation.ConversationEntity, conversation.AbstractConversationAgent
-):
+class LumoConversationEntity(conversation.ConversationEntity):
     """Proton Lumo conversation agent."""
 
     _attr_has_entity_name = True
@@ -264,16 +299,6 @@ class LumoConversationEntity(
     def supported_languages(self) -> list[str] | Literal["*"]:
         """Return the supported languages."""
         return MATCH_ALL
-
-    async def async_added_to_hass(self) -> None:
-        """Register the agent when the entity is added."""
-        await super().async_added_to_hass()
-        conversation.async_set_agent(self.hass, self.entry, self)
-
-    async def async_will_remove_from_hass(self) -> None:
-        """Unregister the agent when the entity is removed."""
-        conversation.async_unset_agent(self.hass, self.entry)
-        await super().async_will_remove_from_hass()
 
     async def _async_handle_message(
         self,
@@ -323,19 +348,21 @@ class LumoConversationEntity(
         if tools:
             payload["tools"] = tools
 
-        for _iteration in range(MAX_TOOL_ITERATIONS):
-            payload["messages"] = [
-                message
-                for content in chat_log.content
-                if (message := await _convert_content(self.hass, content))
-            ]
+        messages = [
+            message
+            for content in chat_log.content
+            if (message := await _convert_content(self.hass, content))
+        ]
+        payload["messages"] = messages
 
+        for _iteration in range(MAX_TOOL_ITERATIONS):
             try:
-                async for _content in chat_log.async_add_delta_content_stream(
+                async for content in chat_log.async_add_delta_content_stream(
                     self.entity_id,
                     _transform_stream(chat_log, client.async_stream_chat(payload)),
                 ):
-                    pass
+                    if message := await _convert_content(self.hass, content):
+                        messages.append(message)
             except LumoAuthError as err:
                 self.entry.async_start_reauth(self.hass)
                 raise HomeAssistantError(
@@ -349,3 +376,12 @@ class LumoConversationEntity(
 
             if not chat_log.unresponded_tool_results:
                 break
+        else:
+            LOGGER.warning(
+                "Lumo reached the maximum of %d tool call iterations",
+                MAX_TOOL_ITERATIONS,
+            )
+            raise HomeAssistantError(
+                f"Lumo reached the maximum of {MAX_TOOL_ITERATIONS} tool calls "
+                "without producing a final answer"
+            )

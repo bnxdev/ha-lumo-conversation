@@ -33,8 +33,8 @@ A custom integration that adds [Proton Lumo](https://lumo.proton.me) as a conver
 1. Go to **HACS > 3 dots top right > Custom repositories**.
 2. Paste this repository's URL.
 3. For "**Type**" select "**Integration**"
-4. 3. Find "**Proton Lumo Conversation**" in the store list.
-4. Install, and follow the "Set up" instructions below.
+4. Find "**Proton Lumo Conversation**" in the store list.
+5. Install, and follow the "Set up" instructions below.
 
 **Manual:**
 

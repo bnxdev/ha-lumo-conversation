@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 import json
+import time
 from typing import Any
 
 import aiohttp
@@ -16,8 +17,16 @@ import aiohttp
 from .const import BASE_URL
 
 CONNECT_TIMEOUT = 10
+# Shorter timeout when fetching the model list for the options UI.
+OPTIONS_MODELS_TIMEOUT = 4
+# How long to reuse a fetched model list before refreshing it.
+MODELS_CACHE_TTL = 15 * 60
 # Longest silence tolerated between two chunks of a response.
 READ_TIMEOUT = 120
+
+# Bounds on response reading to protect against misbehaving servers.
+MAX_ERROR_BODY_BYTES = 64 * 1024
+MAX_SSE_EVENT_BYTES = 2 * 1024 * 1024
 
 # Every Lumo API key starts with this.
 API_KEY_PREFIX = "pst_"
@@ -77,11 +86,28 @@ def _error_code(body: str) -> int | None:
     return code if isinstance(code, int) else None
 
 
+async def _read_bounded(resp: aiohttp.ClientResponse, limit: int) -> bytes:
+    """Read at most ``limit`` bytes from a response body."""
+    chunks: list[bytes] = []
+    remaining = limit
+    while remaining > 0:
+        chunk = await resp.content.read(remaining)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return b"".join(chunks)
+
+
 async def _raise_for_status(resp: aiohttp.ClientResponse) -> None:
     """Raise the matching LumoError for an unsuccessful response."""
     if resp.status < 400:
         return
-    body = await resp.text()
+    raw_body = await _read_bounded(resp, MAX_ERROR_BODY_BYTES)
+    try:
+        body = raw_body.decode(resp.charset or "utf-8", errors="replace")
+    except LookupError:
+        body = raw_body.decode("utf-8", errors="replace")
     message = _error_message(body, resp.status)
     if resp.status in (401, 403):
         raise LumoAuthError(message)
@@ -101,18 +127,29 @@ class LumoClient:
         self._session = session
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
+        self._models_cache: tuple[float, list[dict[str, Any]]] | None = None
 
     @property
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._api_key}"}
 
-    async def async_list_models(self) -> list[dict[str, Any]]:
+    async def async_list_models(
+        self,
+        *,
+        use_cache: bool = False,
+        timeout: float = CONNECT_TIMEOUT,
+    ) -> list[dict[str, Any]]:
         """Return the models that can be used for chat, skipping archived ones."""
+        if use_cache and self._models_cache is not None:
+            cached_at, cached_models = self._models_cache
+            if time.monotonic() - cached_at < MODELS_CACHE_TTL:
+                return list(cached_models)
+
         try:
             async with self._session.get(
                 f"{self._base_url}/models",
                 headers=self._headers,
-                timeout=aiohttp.ClientTimeout(total=CONNECT_TIMEOUT),
+                timeout=aiohttp.ClientTimeout(total=timeout),
             ) as resp:
                 await _raise_for_status(resp)
                 data = await resp.json(content_type=None)
@@ -122,7 +159,7 @@ class LumoClient:
             raise LumoApiError("Invalid response from the Lumo API") from err
 
         models = data.get("data", []) if isinstance(data, dict) else data
-        return [
+        result = [
             model
             for model in models or []
             if isinstance(model, dict)
@@ -130,6 +167,9 @@ class LumoClient:
             and not model.get("archived")
             and (model.get("capabilities") or {}).get("completion_chat", True)
         ]
+        if result:
+            self._models_cache = (time.monotonic(), result)
+        return list(result)
 
     async def async_validate_key(self) -> None:
         """Check the API key with the models endpoint, which is free of charge.
@@ -141,7 +181,7 @@ class LumoClient:
         """
         if not self._api_key.startswith(API_KEY_PREFIX):
             raise LumoAuthError("A valid Lumo API key is required")
-        await self.async_list_models()
+        await self.async_list_models(use_cache=False, timeout=CONNECT_TIMEOUT)
 
     async def async_stream_chat(
         self, payload: dict[str, Any]
@@ -188,24 +228,47 @@ async def _iter_sse_data(resp: aiohttp.ClientResponse) -> AsyncGenerator[str]:
     """Yield the data payload of each server-sent event.
 
     The body is split by hand instead of with ``readline`` because a single
-    event can be larger than aiohttp's line limit.
+    event can be larger than aiohttp's line limit, while still capping
+    line and event sizes to bound memory use.
     """
-    buffer = b""
+    buffer = bytearray()
+    start = 0
     data_lines: list[str] = []
+    event_bytes = 0
     async for part in resp.content.iter_any():
-        buffer += part
-        while (pos := buffer.find(b"\n")) != -1:
-            line = buffer[:pos].rstrip(b"\r").decode("utf-8", errors="replace")
-            buffer = buffer[pos + 1 :]
+        buffer.extend(part)
+        while (pos := buffer.find(b"\n", start)) != -1:
+            if pos - start > MAX_SSE_EVENT_BYTES:
+                raise LumoApiError("Lumo API event exceeded size limit")
+            raw_line = bytes(buffer[start:pos]).rstrip(b"\r")
+            start = pos + 1
+            line = raw_line.decode("utf-8", errors="replace")
             if not line:
                 if data_lines:
                     yield "\n".join(data_lines)
                     data_lines = []
+                    event_bytes = 0
             elif line.startswith("data:"):
+                event_bytes += len(raw_line)
+                if event_bytes > MAX_SSE_EVENT_BYTES:
+                    raise LumoApiError("Lumo API event exceeded size limit")
                 data_lines.append(line[5:].removeprefix(" "))
             # "event:", "id:", "retry:" and comment lines are ignored.
-    tail = buffer.rstrip(b"\r").decode("utf-8", errors="replace")
-    if tail.startswith("data:"):
-        data_lines.append(tail[5:].removeprefix(" "))
+        if start == len(buffer):
+            buffer.clear()
+            start = 0
+        elif start > 0:
+            del buffer[:start]
+            start = 0
+        if len(buffer) > MAX_SSE_EVENT_BYTES:
+            raise LumoApiError("Lumo API event exceeded size limit")
+    if buffer:
+        raw_tail = bytes(buffer).rstrip(b"\r")
+        tail = raw_tail.decode("utf-8", errors="replace")
+        if tail.startswith("data:"):
+            event_bytes += len(raw_tail)
+            if event_bytes > MAX_SSE_EVENT_BYTES:
+                raise LumoApiError("Lumo API event exceeded size limit")
+            data_lines.append(tail[5:].removeprefix(" "))
     if data_lines:
         yield "\n".join(data_lines)
