@@ -7,6 +7,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 import pytest
 
+from custom_components.lumo_conversation import client as client_mod
 from custom_components.lumo_conversation.client import LumoApiError, LumoAuthError, LumoClient
 
 pytestmark = pytest.mark.usefixtures("socket_enabled")
@@ -140,3 +141,111 @@ async def test_validate_key_refuses_unprefixed_key() -> None:
     await server.close()
 
     assert requests == []
+
+
+@pytest.mark.parametrize(
+    ("sse_error", "expected_msg", "expected_code"),
+    [
+        (b'data: {"error":{"message":"stream boom"}}\n\n', "stream boom", None),
+        (b'data: {"Code":2011,"Error":"no credit","Details":{}}\n\n', "no credit", 2011),
+    ],
+)
+async def test_mid_stream_sse_error(sse_error, expected_msg, expected_code) -> None:
+    """An error event arriving mid-stream raises LumoApiError."""
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        await resp.write(b'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n')
+        await resp.write(sse_error)
+        return resp
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+        received = []
+        with pytest.raises(LumoApiError, match=expected_msg) as exc_info:
+            async for chunk in client.async_stream_chat({"model": "lumo-lite"}):
+                received.append(chunk)
+    await server.close()
+
+    assert len(received) == 1
+    assert exc_info.value.code == expected_code
+
+
+async def test_oversized_sse_line_raises(monkeypatch) -> None:
+    """A single SSE line exceeding MAX_SSE_EVENT_BYTES aborts with LumoApiError."""
+    monkeypatch.setattr(client_mod, "MAX_SSE_EVENT_BYTES", 128)
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        await resp.write(b"data: " + b"x" * 256 + b"\n\n")
+        return resp
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+        with pytest.raises(LumoApiError, match="exceeded size limit"):
+            async for _ in client.async_stream_chat({"model": "lumo-lite"}):
+                pass
+    await server.close()
+
+
+async def test_oversized_multiline_sse_event_raises(monkeypatch) -> None:
+    """Multiple data lines in one SSE event exceeding MAX_SSE_EVENT_BYTES abort."""
+    monkeypatch.setattr(client_mod, "MAX_SSE_EVENT_BYTES", 128)
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        for _ in range(10):
+            await resp.write(b"data: " + b"a" * 20 + b"\n")
+        await resp.write(b"\n")
+        return resp
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+        with pytest.raises(LumoApiError, match="exceeded size limit"):
+            async for _ in client.async_stream_chat({"model": "lumo-lite"}):
+                pass
+    await server.close()
+
+
+async def test_oversized_error_body_is_capped(monkeypatch) -> None:
+    """An oversized error response body is bounded before decoding."""
+    monkeypatch.setattr(client_mod, "MAX_ERROR_BODY_BYTES", 64)
+
+    async def handler(request: web.Request) -> web.Response:
+        return web.Response(status=500, text="E" * 1024)
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+        with pytest.raises(LumoApiError) as exc_info:
+            await client.async_list_models()
+    await server.close()
+
+    assert exc_info.value.status == 500
+    assert str(exc_info.value) == "E" * 64
+
+
+async def test_error_body_invalid_charset_falls_back_to_utf8() -> None:
+    """A bogus charset header on an error response does not raise LookupError."""
+
+    async def handler(request: web.Request) -> web.Response:
+        return web.Response(
+            status=502,
+            body=b"bad gateway",
+            headers={"Content-Type": "text/plain; charset=not-a-real-charset"},
+        )
+
+    server = await _serve(handler)
+    async with aiohttp.ClientSession() as session:
+        client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+        with pytest.raises(LumoApiError, match="bad gateway") as exc_info:
+            await client.async_list_models()
+    await server.close()
+
+    assert exc_info.value.status == 502
