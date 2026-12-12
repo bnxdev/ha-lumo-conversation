@@ -129,6 +129,25 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reauth_confirm", data_schema=STEP_API_KEY_SCHEMA, errors=errors
         )
 
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Allow updating the API key proactively."""
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            api_key = user_input[CONF_API_KEY].strip()
+            if api_key != entry.data.get(CONF_API_KEY):
+                self._async_abort_entries_match({CONF_API_KEY: api_key})
+            errors = await _async_validate_key(self.hass, api_key)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_API_KEY: api_key}
+                )
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=STEP_API_KEY_SCHEMA, errors=errors
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:

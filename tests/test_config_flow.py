@@ -6,11 +6,12 @@ from unittest.mock import patch
 
 import pytest
 
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumo_conversation.client import (
     LumoApiError,
@@ -164,3 +165,59 @@ async def test_options_flow_none_max_tokens_does_not_raise(
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert CONF_MAX_TOKENS not in result["data"]
+
+
+async def test_reconfigure_flow(
+    hass: HomeAssistant, config_entry, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Reconfigure updates the stored API key proactively without deprecation warnings."""
+    result = await config_entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+
+    with patch(VALIDATE):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: " pst_rotated "}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data[CONF_API_KEY] == "pst_rotated"
+    assert "update listener" not in caplog.text
+
+
+async def test_reconfigure_flow_errors(hass: HomeAssistant, config_entry) -> None:
+    """Reconfigure shows validation errors and stays on the form."""
+    result = await config_entry.start_reconfigure_flow(hass)
+    with patch(VALIDATE, side_effect=LumoAuthError("bad")):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "pst_bad"}
+        )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+async def test_reconfigure_flow_duplicate_key_aborts(
+    hass: HomeAssistant, config_entry
+) -> None:
+    """Reconfigure aborts if the new key already belongs to another entry."""
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        title="Other Lumo",
+        data={CONF_API_KEY: "pst_other"},
+    )
+    other.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_RECONFIGURE, "entry_id": config_entry.entry_id},
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_API_KEY: "pst_other"}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"

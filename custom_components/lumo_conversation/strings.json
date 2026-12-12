@@ -14,6 +14,13 @@
         "data": {
           "api_key": "API key"
         }
+      },
+      "reconfigure": {
+        "title": "Update the Lumo API key",
+        "description": "Enter a new Lumo API key to replace the saved one.",
+        "data": {
+          "api_key": "API key"
+        }
       }
     },
     "error": {
@@ -24,7 +31,8 @@
     },
     "abort": {
       "already_configured": "This API key is already set up.",
-      "reauth_successful": "The API key was updated."
+      "reauth_successful": "The API key was updated.",
+      "reconfigure_successful": "The API key was updated."
     }
   },
   "options": {
