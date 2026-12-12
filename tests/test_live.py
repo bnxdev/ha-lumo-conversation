@@ -75,7 +75,7 @@ async def test_live_turn_on_light(hass: HomeAssistant) -> None:
 
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Lumo",
+        title="Proton Lumo Conversation",
         data={CONF_API_KEY: API_KEY},
         options={
             CONF_LLM_HASS_API: [llm.LLM_API_ASSIST],
