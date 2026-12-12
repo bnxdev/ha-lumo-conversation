@@ -36,7 +36,14 @@ from homeassistant.helpers.selector import (
 )
 from homeassistant.util import dt as dt_util
 
-from .client import LumoApiError, LumoAuthError, LumoClient, LumoConnectionError, LumoError
+from .client import (
+    OPTIONS_MODELS_TIMEOUT,
+    LumoApiError,
+    LumoAuthError,
+    LumoClient,
+    LumoConnectionError,
+    LumoError,
+)
 from .const import (
     CONF_CHAT_MODEL,
     CONF_EXPIRES,
@@ -309,7 +316,9 @@ class LumoOptionsFlow(OptionsFlowWithReload):
     async def _async_model_options(self, current: str | None) -> list[SelectOptionDict]:
         """Build the model choices from the API, with a fixed list as fallback."""
         try:
-            models = await self.config_entry.runtime_data.async_list_models()
+            models = await self.config_entry.runtime_data.async_list_models(
+                use_cache=True, timeout=OPTIONS_MODELS_TIMEOUT
+            )
         except (LumoError, AttributeError) as err:
             LOGGER.debug("Could not fetch the Lumo model list: %s", err)
             models = []

@@ -16,6 +16,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumo_conversation.client import (
+    OPTIONS_MODELS_TIMEOUT,
     LumoApiError,
     LumoAuthError,
     LumoConnectionError,
@@ -126,9 +127,10 @@ async def test_options_flow(hass: HomeAssistant, config_entry) -> None:
 
 async def test_options_flow_without_model_list(hass: HomeAssistant, config_entry) -> None:
     """The form still opens when the model list cannot be fetched."""
-    with patch(LIST_MODELS, side_effect=LumoConnectionError("down")):
+    with patch(LIST_MODELS, side_effect=LumoConnectionError("down")) as mock_list:
         result = await hass.config_entries.options.async_init(config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
+    mock_list.assert_called_once_with(use_cache=True, timeout=OPTIONS_MODELS_TIMEOUT)
 
 
 async def test_options_flow_clear_max_tokens(hass: HomeAssistant, config_entry) -> None:
