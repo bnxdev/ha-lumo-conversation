@@ -75,7 +75,8 @@ jobs:
   # One check with a fixed name that stands for the whole matrix. Require this
   # one in the branch protection: the names of the matrix rows change whenever
   # a row is added or a version is updated.
-  tests:
+  check-matrix:
+    name: check all matrix tests passed
     if: always()
     needs: test-matrix
     runs-on: ubuntu-latest
