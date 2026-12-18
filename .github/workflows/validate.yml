@@ -5,6 +5,13 @@ on:
     branches:
       - main
   pull_request:
+  # Weekly, so that the tests also run when nothing was pushed. The run fails
+  # if a new Home Assistant release or a Lumo API change breaks the
+  # integration, or if an old matrix row no longer installs. No issue is
+  # opened: GitHub emails the failure to whoever last edited this schedule.
+  schedule:
+    - cron: "17 10 * * 2"
+  workflow_dispatch:
 
 jobs:
   hassfest:
@@ -20,8 +27,8 @@ jobs:
         with:
           category: integration
 
-  tests:
-    name: tests (HA ${{ matrix.ha }}, Python ${{ matrix.python }})
+  test-matrix:
+    name: HA ${{ matrix.ha }}, Python ${{ matrix.python }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -65,8 +72,19 @@ jobs:
           rm conversation.txt
       - run: pytest
 
+  # One check with a fixed name that stands for the whole matrix. Require this
+  # one in the branch protection: the names of the matrix rows change whenever
+  # a row is added or a version is updated.
+  tests:
+    if: always()
+    needs: test-matrix
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that every matrix row passed
+        run: test "${{ needs.test-matrix.result }}" = success
+
   live:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: live
     permissions:
