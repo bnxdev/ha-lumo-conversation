@@ -21,13 +21,48 @@ jobs:
           category: integration
 
   tests:
+    name: tests (HA ${{ matrix.ha }}, Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each release of the test package is built for one Home Assistant
+        # release, so pinning it selects the Home Assistant version.
+        include:
+          # Oldest supported release, see hacs.json.
+          - ha: "2025.8.3"
+            python: "3.13"
+            test-package: "==0.13.272"
+            # Newer versions break the aiodns of this release.
+            extra: "pycares<5"
+          # Last release that runs on Python 3.13.
+          - ha: "2026.2.3"
+            python: "3.13"
+            test-package: "==0.13.316"
+          - ha: latest
+            python: "3.14"
+    env:
+      TEST_PACKAGE: pytest-homeassistant-custom-component${{ matrix.test-package }}
+      EXTRA: ${{ matrix.extra }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
-      - run: pip install -r requirements_test.txt
+          python-version: ${{ matrix.python }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: .github/workflows/validate.yml
+          cache-suffix: ha-${{ matrix.ha }}
+      - name: Install Home Assistant ${{ matrix.ha }}
+        run: |
+          uv pip install --system "$TEST_PACKAGE"
+          # Add what the conversation component of this release requires,
+          # within the version limits the release was shipped with.
+          ha="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent)')"
+          jq -r '.requirements[]' "$ha/components/conversation/manifest.json" > conversation.txt
+          uv pip install --system -c "$ha/package_constraints.txt" -r conversation.txt "$TEST_PACKAGE" ${EXTRA:+"$EXTRA"}
+          rm conversation.txt
       - run: pytest
 
   live:
@@ -41,7 +76,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install -r requirements_test.txt
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements_test.txt
+      - run: uv pip install --system -r requirements_test.txt
       - run: pytest tests/test_live.py
         env:
           LUMO_API_KEY: ${{ secrets.LUMO_API_KEY }}

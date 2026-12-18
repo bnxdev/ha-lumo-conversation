@@ -109,3 +109,14 @@ pytest
 ### Testing
 
 Supply a Lumo API key in the `LUMO_API_KEY` environment variable to run the optional live tests.
+
+### Reference
+
+Python version required by each supported Home Assistant release:
+
+| Home Assistant | Python |
+| --- | --- |
+| 2025.8 – 2026.2 | 3.13.2 or newer |
+| 2026.3 – current | 3.14.2 or newer |
+
+Taken from the `requires_python` field of the [`homeassistant` releases on PyPI](https://pypi.org/project/homeassistant/#history).
