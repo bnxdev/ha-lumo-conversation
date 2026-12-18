@@ -112,11 +112,14 @@ Supply a Lumo API key in the `LUMO_API_KEY` environment variable to run the opti
 
 ### Reference
 
-Python version required by each supported Home Assistant release:
+Each pull request is tested against these Home Assistant releases:
 
-| Home Assistant | Python |
-| --- | --- |
-| 2025.8 – 2026.2 | 3.13.2 or newer |
-| 2026.3 – current | 3.14.2 or newer |
+| Home Assistant | Python | Why |
+| --- | --- | --- |
+| 2025.8.3 | 3.13 | The oldest supported release, to catch use of anything newer releases added. |
+| 2026.2.3 | 3.13 | The last release that runs on Python 3.13. Home Assistant 2026.3 and newer need Python 3.14. |
+| Latest | 3.14 | The newest release the test package supports, to catch changes in Home Assistant itself. |
 
-Taken from the `requires_python` field of the [`homeassistant` releases on PyPI](https://pypi.org/project/homeassistant/#history).
+The rows are defined in [`validate.yml`](.github/workflows/validate.yml). 
+
+The Python version each release needs is the `requires_python` field of the [`homeassistant` releases on PyPI](https://pypi.org/project/homeassistant/#history).
