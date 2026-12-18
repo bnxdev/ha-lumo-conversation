@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in the integration does not work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this. Please never post your Lumo API key (it starts with `pst_`): check logs for it before pasting them.
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version
+      description: Shown in HACS, or as `version` in `custom_components/lumo_conversation/manifest.json`.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      description: Shown under Settings > About.
+      placeholder: "2026.12.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation type
+      options:
+        - Home Assistant OS
+        - Home Assistant Container
+        - Other
+    validations:
+      required: false
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Include the exact error message if one was shown.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Lines that mention `lumo_conversation`, from Settings > System > Logs.
+        For more detail, choose "Enable debug logging" on the integration's page under Settings > Devices & services, repeat the problem, then disable it again to download the log.
+      render: text
+    validations:
+      required: false

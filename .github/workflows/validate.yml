@@ -53,6 +53,9 @@ jobs:
       EXTRA: ${{ matrix.extra }}
     steps:
       - uses: actions/checkout@v7
+      # The release workflow sets the real version from the tag.
+      - name: Check that the manifest version is the placeholder
+        run: jq -e '.version == "0.0.0"' custom_components/lumo_conversation/manifest.json
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
