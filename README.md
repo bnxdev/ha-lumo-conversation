@@ -44,7 +44,7 @@ Lumo and the Lumo logo are trademarks of Proton. This project is not affiliated 
 
 ### Or, upload directly:
 
-1. Download `lumo-conversation.zip` from the [latest (or any) release](https://github.com/bnxdev/ha-lumo-conversation/releases/latest).
+1. Download `lumo_conversation.zip` from the [latest (or any) release](https://github.com/bnxdev/ha-lumo-conversation/releases/latest).
 2. Extract and check you have a directory named `lumo_conversation` with files (such as `manifest.json`, `client.py`, ...) at the top level inside.
 3. Copy `lumo_conversation` into the `custom_components` folder of your Home Assistant configuration.
 4. Restart Home Assistant.
