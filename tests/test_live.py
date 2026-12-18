@@ -49,6 +49,17 @@ def allow_network():
     pytest_socket._remove_restrictions()  # noqa: SLF001
 
 
+@pytest.fixture
+def expected_lingering_timers() -> bool:
+    """Tolerate the timer a closing TLS connection leaves behind.
+
+    After the session is closed, asyncio waits a while for the server to
+    confirm the TLS shutdown. The harness fails a test on any timer left over,
+    unless this says they are expected.
+    """
+    return True
+
+
 class _RealResolver(aiohttp.abc.AbstractResolver):
     """Resolver that goes around the DNS block of the test harness."""
 

@@ -1,0 +1,5 @@
+# The version is set by the release workflow and must stay 0.0.0.
+/custom_components/lumo_conversation/manifest.json @bnxdev
+/hacs.json @bnxdev
+# Workflows, Dependabot and this file.
+/.github/ @bnxdev

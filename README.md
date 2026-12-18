@@ -38,13 +38,17 @@ Lumo and the Lumo logo are trademarks of Proton. This project is not affiliated 
 
 1. Go to **HACS > 3 dots top right > Custom repositories**.
 2. Paste this repository's URL.
-3. For "**Type**" select "**Integration**"
+3. For "**Type**" select "**Integration**".
 4. Find "**Proton Lumo Conversation**" in the store list.
 5. Install, and follow the "Set up" instructions below.
 
 ### Or, upload directly:
 
-1. Copy `custom_components/lumo_conversation` into the `custom_components` folder of your Home Assistant configuration, then restart.
+1. Download `lumo_conversation.zip` from the [latest (or any) release](https://github.com/bnxdev/ha-lumo-conversation/releases/latest).
+2. Extract and check you have a directory named `lumo_conversation` with files (such as `manifest.json`, `client.py`, ...) at the top level inside.
+3. Copy `lumo_conversation` into the `custom_components` folder of your Home Assistant configuration.
+4. Restart Home Assistant.
+5. **Settings > Devices & services > Add integration** and find **Proton Lumo Conversation**.
 
 ## Set up
 
@@ -105,3 +109,14 @@ pytest
 ### Testing
 
 Supply a Lumo API key in the `LUMO_API_KEY` environment variable to run the optional live tests.
+
+### Reference
+
+Python version required by each supported Home Assistant release:
+
+| Home Assistant | Python |
+| --- | --- |
+| 2025.8 – 2026.2 | 3.13.2 or newer |
+| 2026.3 – current | 3.14.2 or newer |
+
+Taken from the `requires_python` field of the [`homeassistant` releases on PyPI](https://pypi.org/project/homeassistant/#history).

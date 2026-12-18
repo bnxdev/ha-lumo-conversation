@@ -1,0 +1,50 @@
+name: Maintenance
+
+# Checks that need no code change to go out of date.
+on:
+  schedule:
+    - cron: "17 10 * * 2"
+  workflow_dispatch:
+
+jobs:
+  # Opens an issue when the newest Home Assistant needs a newer Python than
+  # validate.yml uses. Until the versions are updated, the "latest" row and
+  # the live job quietly test the last release that still runs on the old one.
+  python-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare with the Python the newest test package requires
+        run: |
+          required="$(curl -fsS https://pypi.org/pypi/pytest-homeassistant-custom-component/json \
+            | jq -r .info.requires_python | grep -oE '3\.[0-9]+' | head -n 1)"
+          used="$(grep -oE '^ +python(-version)?: "3\.[0-9]+"' .github/workflows/validate.yml \
+            | grep -oE '3\.[0-9]+' | sort -V | tail -n 1)"
+          echo "Newest test package requires Python $required, this workflow goes up to $used."
+          if [ -z "$required" ] || [ -z "$used" ]; then
+            echo "Could not read one of the versions." >&2
+            exit 1
+          fi
+          if [ "$required" = "$used" ]; then
+            exit 0
+          fi
+          title="CI: Home Assistant now needs Python $required"
+          if [ -n "$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[].number')" ]; then
+            echo "An issue is already open."
+            exit 0
+          fi
+          gh issue create --title "$title" --body "The newest \`pytest-homeassistant-custom-component\` requires Python $required, but \`.github/workflows/validate.yml\` only goes up to $used.
+
+          Until this is updated, the \`latest\` matrix row and the \`live\` job test the last Home Assistant release that still runs on Python $used, not the newest one.
+
+          To do:
+
+          - [ ] Turn the \`latest\` row into a pinned \"last on Python $used\" row (leave \`test-package\` unset once to see which version it installs, then pin that).
+          - [ ] Add a new \`latest\` row on Python $required.
+          - [ ] Set \`python-version\` of the \`live\` job to $required.
+          - [ ] Update the table of tested versions in the README."
