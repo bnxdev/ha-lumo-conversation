@@ -70,9 +70,11 @@ Choose **Configure** on the integration to change:
 
 Lumo API keys expire (between 30 days to a year) but currently the API does not report when.
 
-Therefore you can optionally set an expiry date which will generate a warning (in **Settings > Repairs**) 14 days before the key expires, and again as an error 3 days before.
+Therefore, you can optionally set an expiry date which will generate a warning (in **Settings > Repairs**) 14 days before the key expires, and again as an error 3 days before.
 
 To replace the key or change its date at any time, choose **Reconfigure** from the integration's menu (leave the key empty to change only the date).
+
+Otherwise, when a key expires an "Authentication expired" error will be shown in **Settings > Repairs**.
 
 ## Notes
 
@@ -99,3 +101,7 @@ This is an example from my setup and only intended as a guide - your setup will 
 pip install -r requirements_test.txt
 pytest
 ```
+
+### Testing
+
+Supply a Lumo API key in the `LUMO_API_KEY` environment variable to run the optional live tests.
