@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="custom_components/lumo_conversation/brand/dark_logo@2x.png">
-  <img src="custom_components/lumo_conversation/brand/logo@2x.png" alt="Lumo AI" height="64">
+  <img src="custom_components/lumo_conversation/brand/logo@2x.png" alt="Lumo AI" height="128">
 </picture>
 
 # Proton Lumo Conversation for Home Assistant
@@ -12,6 +12,8 @@ A custom integration that adds [Proton Lumo](https://lumo.proton.me) as a conver
 - Streams replies, so speech starts before the answer is complete.
 - Options for model, instructions, reasoning effort, Lumo's web search and a response token limit.
 
+Lumo and the Lumo logo are trademarks of Proton. This project is not affiliated with or endorsed by Proton.
+
 ## Requirements
 
 - Home Assistant 2025.8 or newer (tested on 2026.12).
@@ -21,22 +23,26 @@ A custom integration that adds [Proton Lumo](https://lumo.proton.me) as a conver
 
 ## Install
 
-**Home Assistant 2026.11 and later:**
+[![Open integration on my Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=bnxdev&repository=ha-lumo-conversation)
+
+### Or, search manually: 
+
+**Marketplace on Home Assistant 2026.11 and later:**
 
 1. Go to **Settings > Marketplace > Add from link**.
 2. Paste this repository's URL.
 3. Find "**Proton Lumo Conversation**" in the Marketplace list.
 4. Install, and follow the "Set up" instructions below.
 
-**Home Assistant 2026.10 and earlier:**
+**HACS on Home Assistant 2026.10 and earlier:**
 
 1. Go to **HACS > 3 dots top right > Custom repositories**.
 2. Paste this repository's URL.
 3. For "**Type**" select "**Integration**"
-4. 3. Find "**Proton Lumo Conversation**" in the store list.
-4. Install, and follow the "Set up" instructions below.
+4. Find "**Proton Lumo Conversation**" in the store list.
+5. Install, and follow the "Set up" instructions below.
 
-**Manual:**
+### Or, upload directly:
 
 1. Copy `custom_components/lumo_conversation` into the `custom_components` folder of your Home Assistant configuration, then restart.
 
@@ -44,7 +50,10 @@ A custom integration that adds [Proton Lumo](https://lumo.proton.me) as a conver
 
 1. Go to **Settings > Devices & services > Add integration** and pick **Proton Lumo Conversation**.
 2. Paste the API key (as generated in Lumo under **API > API keys**).
+   - Optionally enter the day the key expires to get expiry notifications in Home Assistant.
 3. Go to **Settings > Voice assistants**, open an assistant and choose **Proton Lumo Conversation** as its conversation agent.
+
+Only entities exposed to Assist are visible to Lumo. Their names, areas and states are sent to Proton with each request.
 
 Choose **Configure** on the integration to change:
 
@@ -57,9 +66,32 @@ Choose **Configure** on the integration to change:
 | Web search | Off | Lets Lumo search the web on its side. |
 | Maximum response tokens | Empty | Empty uses the model's own limit. |
 
-Only entities exposed to Assist are visible to Lumo. Their names, areas and states are sent to Proton with each request.
+### Key expiry
 
-Lumo and the Lumo logo are trademarks of Proton. This project is not affiliated with or endorsed by Proton.
+Lumo API keys expire (between 30 days to a year) but currently the API does not report when.
+
+Therefore you can optionally set an expiry date which will generate a warning (in **Settings > Repairs**) 14 days before the key expires, and again as an error 3 days before.
+
+To replace the key or change its date at any time, choose **Reconfigure** from the integration's menu (leave the key empty to change only the date).
+
+## Notes
+
+The `lumo-lite` model works well for conversations, is much cheaper and - unless Proton is under heavy load - is quick to answer.
+
+### Estimated cost
+
+Using `lumo-lite` with 15 entities, weather and to-do lists, asking 10 questions (device control, forecast etc) results in this usage:
+
+```
+Uncached input: 11.2k
+Cached input: 40.3k
+Output: 638
+Balance used: less than 0.01 credits
+```
+
+(As reported by Lumo on the "API Usage & Balance" page)
+
+This is an example from my setup and only intended as a guide - your setup will differ!
 
 ## Development
 

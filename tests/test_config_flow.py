@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -10,13 +11,18 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.util import dt as dt_util
 
 from custom_components.lumo_conversation.client import (
     LumoApiError,
     LumoAuthError,
     LumoConnectionError,
 )
-from custom_components.lumo_conversation.const import DOMAIN
+from custom_components.lumo_conversation.const import (
+    CONF_EXPIRES,
+    CONF_EXPIRES_IN,
+    DOMAIN,
+)
 
 VALIDATE = "custom_components.lumo_conversation.client.LumoClient.async_validate_key"
 LIST_MODELS = "custom_components.lumo_conversation.client.LumoClient.async_list_models"
@@ -115,3 +121,146 @@ async def test_options_flow_without_model_list(hass: HomeAssistant, config_entry
     with patch(LIST_MODELS, side_effect=LumoConnectionError("down")):
         result = await hass.config_entries.options.async_init(config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
+
+
+def _day(offset: int) -> str:
+    """Return the ISO date the given number of days from today."""
+    return (dt_util.now().date() + timedelta(days=offset)).isoformat()
+
+
+async def test_user_flow_with_expiry(hass: HomeAssistant) -> None:
+    """The optional expiry date is stored next to the key."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    with patch(VALIDATE), patch(
+        "custom_components.lumo_conversation.async_setup_entry", return_value=True
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "key", CONF_EXPIRES_IN: "date", CONF_EXPIRES: _day(90)},
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == {CONF_API_KEY: "key", CONF_EXPIRES: _day(90)}
+
+
+async def test_user_flow_expiry_in_past(hass: HomeAssistant) -> None:
+    """A date that has passed is refused without checking the key."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    with patch(VALIDATE) as validate:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "key", CONF_EXPIRES_IN: "date", CONF_EXPIRES: _day(-1)},
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_EXPIRES: "expiry_in_past"}
+    validate.assert_not_called()
+
+
+async def test_reauth_drops_old_expiry(hass: HomeAssistant, config_entry) -> None:
+    """A new key without a date does not inherit the old key's date."""
+    hass.config_entries.async_update_entry(
+        config_entry, data={**config_entry.data, CONF_EXPIRES: _day(30)}
+    )
+    await hass.async_block_till_done()
+
+    result = await config_entry.start_reauth_flow(hass)
+    with patch(VALIDATE):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "new-key"}
+        )
+        await hass.async_block_till_done()
+
+    assert result["reason"] == "reauth_successful"
+    assert config_entry.data == {CONF_API_KEY: "new-key"}
+
+
+async def test_reconfigure_new_key(hass: HomeAssistant, config_entry) -> None:
+    """Reconfiguring replaces a working key and its date."""
+    result = await config_entry.start_reconfigure_flow(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure"
+
+    with patch(VALIDATE):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {
+                CONF_API_KEY: " new-key ",
+                CONF_EXPIRES_IN: "date",
+                CONF_EXPIRES: _day(365),
+            },
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data == {CONF_API_KEY: "new-key", CONF_EXPIRES: _day(365)}
+    assert config_entry.runtime_data._api_key == "new-key"
+
+
+async def test_reconfigure_date_only(hass: HomeAssistant, config_entry) -> None:
+    """Leaving the key empty keeps it, and the date can be set and cleared."""
+    result = await config_entry.start_reconfigure_flow(hass)
+    with patch(VALIDATE) as validate:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_EXPIRES_IN: "date", CONF_EXPIRES: _day(60)}
+        )
+        await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data == {CONF_API_KEY: "test-key", CONF_EXPIRES: _day(60)}
+    validate.assert_not_called()
+
+    # The date picker cannot be emptied, so "not set" overrides what it holds.
+    result = await config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EXPIRES_IN: "none", CONF_EXPIRES: _day(60)}
+    )
+    await hass.async_block_till_done()
+    assert config_entry.data == {CONF_API_KEY: "test-key"}
+
+
+async def test_reconfigure_rejected_key(hass: HomeAssistant, config_entry) -> None:
+    """A rejected new key leaves the entry untouched."""
+    result = await config_entry.start_reconfigure_flow(hass)
+    with patch(VALIDATE, side_effect=LumoAuthError("x")):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "bad"}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert config_entry.data == {CONF_API_KEY: "test-key"}
+
+
+@pytest.mark.parametrize("days", [30, 90, 180, 365])
+async def test_quick_expiry(hass: HomeAssistant, config_entry, days) -> None:
+    """A quick choice sets the date that many days from today, over the date field."""
+    result = await config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EXPIRES_IN: str(days), CONF_EXPIRES: _day(-5)}
+    )
+    await hass.async_block_till_done()
+    assert result["reason"] == "reconfigure_successful"
+    assert config_entry.data == {CONF_API_KEY: "test-key", CONF_EXPIRES: _day(days)}
+
+
+async def test_quick_expiry_on_setup(hass: HomeAssistant) -> None:
+    """The quick choice also works when the key is first entered."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    with patch(VALIDATE), patch(
+        "custom_components.lumo_conversation.async_setup_entry", return_value=True
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: "key", CONF_EXPIRES_IN: "90"}
+        )
+    assert result["data"] == {CONF_API_KEY: "key", CONF_EXPIRES: _day(90)}
+
+
+async def test_custom_date_needs_a_date(hass: HomeAssistant, config_entry) -> None:
+    """Choosing a custom date without entering one is refused."""
+    result = await config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EXPIRES_IN: "date"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_EXPIRES: "expiry_required"}

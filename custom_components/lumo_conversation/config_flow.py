@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date, timedelta
 from typing import Any
 
 import voluptuous as vol
@@ -19,6 +20,7 @@ from homeassistant.helpers import llm
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    DateSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -31,10 +33,13 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.util import dt as dt_util
 
 from .client import LumoApiError, LumoAuthError, LumoClient, LumoConnectionError, LumoError
 from .const import (
     CONF_CHAT_MODEL,
+    CONF_EXPIRES,
+    CONF_EXPIRES_IN,
     CONF_MAX_TOKENS,
     CONF_PROMPT,
     CONF_REASONING_EFFORT,
@@ -42,18 +47,71 @@ from .const import (
     DEFAULT_CHAT_MODEL,
     DEFAULT_REASONING_EFFORT,
     DOMAIN,
+    EXPIRES_IN_DATE,
+    EXPIRES_IN_DAYS,
+    EXPIRES_IN_NONE,
     FALLBACK_MODELS,
     LOGGER,
     REASONING_EFFORTS,
 )
 
-STEP_API_KEY_SCHEMA = vol.Schema(
-    {
-        vol.Required(CONF_API_KEY): TextSelector(
-            TextSelectorConfig(type=TextSelectorType.PASSWORD)
-        )
-    }
-)
+
+
+def _key_schema(key_required: bool = True) -> vol.Schema:
+    """Build the form for the API key and its optional expiry date."""
+    key = vol.Required if key_required else vol.Optional
+    return vol.Schema(
+        {
+            key(CONF_API_KEY): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+            vol.Required(CONF_EXPIRES_IN, default=EXPIRES_IN_NONE): SelectSelector(
+                SelectSelectorConfig(
+                    options=[EXPIRES_IN_NONE, *EXPIRES_IN_DAYS, EXPIRES_IN_DATE],
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=CONF_EXPIRES_IN,
+                )
+            ),
+            vol.Optional(CONF_EXPIRES): DateSelector(),
+        }
+    )
+
+
+def _resolve_expiry(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Apply the "Key expires" choice to the expiry date.
+
+    A quick choice such as "90 days" becomes the date it stands for, and "not
+    set" drops whatever is in the date field: the date picker cannot be
+    emptied once it holds a date.
+    """
+    expires_in = user_input.get(CONF_EXPIRES_IN, EXPIRES_IN_NONE)
+    if expires_in == EXPIRES_IN_DATE:
+        return user_input
+    if expires_in == EXPIRES_IN_NONE:
+        return {k: v for k, v in user_input.items() if k != CONF_EXPIRES}
+    expires = dt_util.now().date() + timedelta(days=int(expires_in))
+    return {**user_input, CONF_EXPIRES: expires.isoformat()}
+
+
+def _expiry_errors(user_input: dict[str, Any]) -> dict[str, str]:
+    """Refuse a custom date that is missing or has already passed."""
+    expires = user_input.get(CONF_EXPIRES)
+    if not expires:
+        if user_input.get(CONF_EXPIRES_IN) == EXPIRES_IN_DATE:
+            return {CONF_EXPIRES: "expiry_required"}
+        return {}
+    if date.fromisoformat(expires) < dt_util.now().date():
+        return {CONF_EXPIRES: "expiry_in_past"}
+    return {}
+
+
+def _entry_data(api_key: str, user_input: dict[str, Any]) -> dict[str, Any]:
+    """Build the entry data, leaving the expiry date out when none was given."""
+    data = {CONF_API_KEY: api_key}
+    if expires := user_input.get(CONF_EXPIRES):
+        data[CONF_EXPIRES] = expires
+    return data
+
 
 DEFAULT_OPTIONS = {
     CONF_CHAT_MODEL: DEFAULT_CHAT_MODEL,
@@ -94,15 +152,20 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             api_key = user_input[CONF_API_KEY].strip()
             self._async_abort_entries_match({CONF_API_KEY: api_key})
-            errors = await _async_validate_key(self.hass, api_key)
+            resolved = _resolve_expiry(user_input)
+            errors = _expiry_errors(resolved) or await _async_validate_key(
+                self.hass, api_key
+            )
             if not errors:
                 return self.async_create_entry(
                     title="Proton Lumo Conversation",
-                    data={CONF_API_KEY: api_key},
+                    data=_entry_data(api_key, resolved),
                     options=DEFAULT_OPTIONS,
                 )
         return self.async_show_form(
-            step_id="user", data_schema=STEP_API_KEY_SCHEMA, errors=errors
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(_key_schema(), user_input),
+            errors=errors,
         )
 
     async def async_step_reauth(
@@ -119,13 +182,58 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         if user_input is not None:
             api_key = user_input[CONF_API_KEY].strip()
-            errors = await _async_validate_key(self.hass, api_key)
+            resolved = _resolve_expiry(user_input)
+            errors = _expiry_errors(resolved) or await _async_validate_key(
+                self.hass, api_key
+            )
             if not errors:
+                # The whole data is replaced: the old expiry date belonged to
+                # the old key.
                 return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_API_KEY: api_key}
+                    entry, data=_entry_data(api_key, resolved)
                 )
         return self.async_show_form(
-            step_id="reauth_confirm", data_schema=STEP_API_KEY_SCHEMA, errors=errors
+            step_id="reauth_confirm",
+            data_schema=self.add_suggested_values_to_schema(_key_schema(), user_input),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Replace the API key, or change its expiry date, at any time.
+
+        The key field may be left empty to keep the current key and only
+        change the date.
+        """
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            new_key = user_input.get(CONF_API_KEY, "").strip()
+            resolved = _resolve_expiry(user_input)
+            errors = _expiry_errors(resolved)
+            if new_key and not errors:
+                errors = await _async_validate_key(self.hass, new_key)
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data=_entry_data(new_key or entry.data[CONF_API_KEY], resolved),
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                _key_schema(key_required=False),
+                user_input
+                or {
+                    CONF_EXPIRES_IN: (
+                        EXPIRES_IN_DATE
+                        if entry.data.get(CONF_EXPIRES)
+                        else EXPIRES_IN_NONE
+                    ),
+                    CONF_EXPIRES: entry.data.get(CONF_EXPIRES),
+                },
+            ),
+            errors=errors,
         )
 
     @staticmethod

@@ -5,14 +5,40 @@
         "title": "Connect Proton Lumo",
         "description": "Create a key in Lumo under API > API keys and paste it here.",
         "data": {
-          "api_key": "API key"
+          "api_key": "API key",
+          "expires_in": "Key expires",
+          "expires": "Expiry date (optional)"
+        },
+        "data_description": {
+          "expires_in": "Pick a lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
+          "expires": "Only used when \"Key expires\" is set to \"Custom date\"."
         }
       },
       "reauth_confirm": {
         "title": "Update the Lumo API key",
         "description": "The Lumo API rejected the saved key. Enter a new one.",
         "data": {
-          "api_key": "API key"
+          "api_key": "API key",
+          "expires_in": "Key expires",
+          "expires": "Expiry date (optional)"
+        },
+        "data_description": {
+          "expires_in": "Pick a lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
+          "expires": "Only used when \"Key expires\" is set to \"Custom date\"."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the Lumo API key",
+        "description": "Replace the API key before it expires, or correct the expiry date of the current one. Nothing changes until you submit, and a new key is checked with Lumo first.",
+        "data": {
+          "api_key": "New API key (optional)",
+          "expires_in": "Key expires",
+          "expires": "Expiry date (optional)"
+        },
+        "data_description": {
+          "api_key": "Create it in Lumo under API > API keys. Leave empty to keep the current key and only change its expiry.",
+          "expires_in": "Pick a lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
+          "expires": "Shows the expiry date currently saved. You can edit this manually, or select any of the preset options above, or choose \"Not set\" to clear it and disable reminders. You will only see the changes after submitting."
         }
       }
     },
@@ -20,11 +46,14 @@
       "invalid_auth": "The Lumo API rejected this key.",
       "cannot_connect": "Could not reach the Lumo API.",
       "rate_limited": "The Lumo API is rate limiting this key. Try again in a moment.",
-      "api_error": "The Lumo API returned an error. See the log for details."
+      "api_error": "The Lumo API returned an error. See the log for details.",
+      "expiry_in_past": "This date has already passed.",
+      "expiry_required": "Enter the date, or choose another option above."
     },
     "abort": {
       "already_configured": "This API key is already set up.",
-      "reauth_successful": "The API key was updated."
+      "reauth_successful": "The API key was updated.",
+      "reconfigure_successful": "The API key settings were updated."
     }
   },
   "options": {
@@ -56,6 +85,30 @@
         "high": "High",
         "max": "Max"
       }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Not set - don't remind me",
+        "date": "Custom date",
+        "30": "30 days from today",
+        "90": "90 days from today",
+        "180": "180 days from today",
+        "365": "1 year from today"
+      }
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "The Lumo API key expires on {date}",
+      "description": "The API key of {name} expires on {date}. After that, Lumo will stop answering.\n\nCreate a new key in Lumo under API > API keys, then open Settings > Devices & services > {name}, choose Reconfigure from the menu and enter the new key with its expiry date."
+    },
+    "key_expiring_soon": {
+      "title": "The Lumo API key expires on {date}",
+      "description": "The API key of {name} expires on {date}, which is only a few days away. After that, Lumo will stop answering.\n\nCreate a new key in Lumo under API > API keys, then open Settings > Devices & services > {name}, choose Reconfigure from the menu and enter the new key with its expiry date."
+    },
+    "key_expired": {
+      "title": "The Lumo API key expired on {date}",
+      "description": "The API key of {name} expired on {date}, so Lumo can no longer answer.\n\nCreate a new key in Lumo under API > API keys, then open Settings > Devices & services > {name}, choose Reconfigure from the menu and enter the new key with its expiry date.\n\nIf the key still works, correct its expiry date in the same place."
     }
   }
 }

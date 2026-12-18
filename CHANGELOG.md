@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 - 2026-12-18
+
+- Optional expiry date for the API key, with a repair issue 14 and 3 days before it expires.
+- Reconfigure step to replace the API key or change its expiry date at any time.
+
 ## 1.0.0 - 2026-12-11
 
 First release.
