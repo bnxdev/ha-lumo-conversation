@@ -15,7 +15,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
 
-from custom_components.lumo_conversation.const import CONF_EXPIRES, DOMAIN
+from custom_components.lumo_conversation.const import (
+    CONF_EXPIRES,
+    CONF_EXPIRES_IN,
+    DOMAIN,
+)
 
 ISSUES = ("key_expiring", "key_expiring_soon", "key_expired")
 
@@ -89,8 +93,9 @@ async def test_new_date_clears_issue(hass: HomeAssistant) -> None:
     assert list(_active(hass, entry)) == ["key_expiring_soon"]
 
     later = (dt_util.now().date() + timedelta(days=90)).isoformat()
-    hass.config_entries.async_update_entry(
-        entry, data={**entry.data, CONF_EXPIRES: later}
+    result = await entry.start_reconfigure_flow(hass)
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_EXPIRES_IN: "date", CONF_EXPIRES: later}
     )
     await hass.async_block_till_done()
     assert not _active(hass, entry)

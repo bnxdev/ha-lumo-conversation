@@ -13,6 +13,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant, callback
@@ -243,7 +244,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
         return LumoOptionsFlow()
 
 
-class LumoOptionsFlow(OptionsFlow):
+class LumoOptionsFlow(OptionsFlowWithReload):
     """Options for the Lumo conversation agent."""
 
     async def async_step_init(
@@ -253,8 +254,10 @@ class LumoOptionsFlow(OptionsFlow):
         if user_input is not None:
             if not user_input.get(CONF_LLM_HASS_API):
                 user_input.pop(CONF_LLM_HASS_API, None)
-            if CONF_MAX_TOKENS in user_input:
-                user_input[CONF_MAX_TOKENS] = int(user_input[CONF_MAX_TOKENS])
+            if (max_tokens := user_input.get(CONF_MAX_TOKENS)) is None:
+                user_input.pop(CONF_MAX_TOKENS, None)
+            else:
+                user_input[CONF_MAX_TOKENS] = int(max_tokens)
             return self.async_create_entry(title="", data=user_input)
 
         options = self.config_entry.options

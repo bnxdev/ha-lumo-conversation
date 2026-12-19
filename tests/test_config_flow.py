@@ -11,6 +11,7 @@ from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 
 from custom_components.lumo_conversation.client import (
@@ -18,9 +19,11 @@ from custom_components.lumo_conversation.client import (
     LumoAuthError,
     LumoConnectionError,
 )
+from custom_components.lumo_conversation.config_flow import LumoOptionsFlow
 from custom_components.lumo_conversation.const import (
     CONF_EXPIRES,
     CONF_EXPIRES_IN,
+    CONF_MAX_TOKENS,
     DOMAIN,
 )
 
@@ -114,6 +117,10 @@ async def test_options_flow(hass: HomeAssistant, config_entry) -> None:
         "web_search": True,
         "max_tokens": 200,
     }
+    device_registry = dr.async_get(hass)
+    devices = dr.async_entries_for_config_entry(device_registry, config_entry.entry_id)
+    assert len(devices) == 1
+    assert devices[0].model == "apertus-15"
 
 
 async def test_options_flow_without_model_list(hass: HomeAssistant, config_entry) -> None:
@@ -121,6 +128,49 @@ async def test_options_flow_without_model_list(hass: HomeAssistant, config_entry
     with patch(LIST_MODELS, side_effect=LumoConnectionError("down")):
         result = await hass.config_entries.options.async_init(config_entry.entry_id)
     assert result["type"] is FlowResultType.FORM
+
+
+async def test_options_flow_clear_max_tokens(hass: HomeAssistant, config_entry) -> None:
+    """Clearing max_tokens removes it from options instead of failing."""
+    hass.config_entries.async_update_entry(
+        config_entry,
+        options={**config_entry.options, CONF_MAX_TOKENS: 250},
+    )
+    await hass.async_block_till_done()
+
+    with patch(LIST_MODELS, return_value=[{"id": "lumo-lite"}]):
+        result = await hass.config_entries.options.async_init(config_entry.entry_id)
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "chat_model": "lumo-lite",
+            "reasoning_effort": "none",
+            "web_search": False,
+        },
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_MAX_TOKENS not in config_entry.options
+
+
+async def test_options_flow_none_max_tokens_does_not_raise(
+    hass: HomeAssistant, config_entry
+) -> None:
+    """Passing max_tokens=None directly to async_step_init drops the key cleanly."""
+    flow = LumoOptionsFlow()
+    flow.hass = hass
+    result = await flow.async_step_init(
+        {
+            "chat_model": "lumo-lite",
+            "reasoning_effort": "none",
+            "web_search": False,
+            CONF_MAX_TOKENS: None,
+        }
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_MAX_TOKENS not in result["data"]
 
 
 def _day(offset: int) -> str:
@@ -175,8 +225,10 @@ async def test_reauth_drops_old_expiry(hass: HomeAssistant, config_entry) -> Non
     assert config_entry.data == {CONF_API_KEY: "new-key"}
 
 
-async def test_reconfigure_new_key(hass: HomeAssistant, config_entry) -> None:
-    """Reconfiguring replaces a working key and its date."""
+async def test_reconfigure_new_key(
+    hass: HomeAssistant, config_entry, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Reconfiguring replaces a working key and its date without deprecation warnings."""
     result = await config_entry.start_reconfigure_flow(hass)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reconfigure"
@@ -195,6 +247,7 @@ async def test_reconfigure_new_key(hass: HomeAssistant, config_entry) -> None:
     assert result["reason"] == "reconfigure_successful"
     assert config_entry.data == {CONF_API_KEY: "new-key", CONF_EXPIRES: _day(365)}
     assert config_entry.runtime_data._api_key == "new-key"
+    assert "update listener" not in caplog.text
 
 
 async def test_reconfigure_date_only(hass: HomeAssistant, config_entry) -> None:
