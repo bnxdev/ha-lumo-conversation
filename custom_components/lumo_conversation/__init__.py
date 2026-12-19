@@ -37,7 +37,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: LumoConfigEntry) -> bool
         async_get_clientsession(hass), entry.data[CONF_API_KEY]
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
 
     @callback
     def _check_expiry(_now: datetime | None = None) -> None:
@@ -60,11 +59,6 @@ async def async_remove_entry(hass: HomeAssistant, entry: LumoConfigEntry) -> Non
     """Clear the expiry issues of a removed entry."""
     for issue in EXPIRY_ISSUES:
         ir.async_delete_issue(hass, DOMAIN, f"{issue}_{entry.entry_id}")
-
-
-async def _async_update_listener(hass: HomeAssistant, entry: LumoConfigEntry) -> None:
-    """Reload the entry when its data or options change."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 def _expiry_issue(expires: date | None, today: date) -> str | None:
