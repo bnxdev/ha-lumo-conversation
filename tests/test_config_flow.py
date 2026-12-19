@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumo_conversation.client import (
     LumoApiError,
@@ -317,3 +318,79 @@ async def test_custom_date_needs_a_date(hass: HomeAssistant, config_entry) -> No
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_EXPIRES: "expiry_required"}
+
+
+async def test_reconfigure_duplicate_key_aborts(
+    hass: HomeAssistant, config_entry
+) -> None:
+    """Reconfigure aborts without calling the API if another entry uses the key."""
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        title="Other Lumo",
+        data={CONF_API_KEY: "pst_other"},
+    )
+    other.add_to_hass(hass)
+
+    result = await config_entry.start_reconfigure_flow(hass)
+    with patch(VALIDATE) as validate:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: " pst_other "}
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    validate.assert_not_called()
+
+
+async def test_reconfigure_same_key_allowed(
+    hass: HomeAssistant, config_entry
+) -> None:
+    """Re-entering the entry's own key does not abort as a duplicate."""
+    result = await config_entry.start_reconfigure_flow(hass)
+    with patch(VALIDATE) as validate:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: config_entry.data[CONF_API_KEY]}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    validate.assert_called_once()
+
+
+async def test_reauth_duplicate_key_aborts(
+    hass: HomeAssistant, config_entry
+) -> None:
+    """Reauth aborts without calling the API if another entry uses the key."""
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        title="Other Lumo",
+        data={CONF_API_KEY: "pst_other"},
+    )
+    other.add_to_hass(hass)
+
+    result = await config_entry.start_reauth_flow(hass)
+    with patch(VALIDATE) as validate:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: " pst_other "}
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    validate.assert_not_called()
+
+
+async def test_reauth_same_key_allowed(
+    hass: HomeAssistant, config_entry
+) -> None:
+    """Re-entering the entry's own key during reauth does not abort as a duplicate."""
+    result = await config_entry.start_reauth_flow(hass)
+    with patch(VALIDATE) as validate:
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_KEY: config_entry.data[CONF_API_KEY]}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    validate.assert_called_once()

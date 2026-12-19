@@ -183,6 +183,8 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         if user_input is not None:
             api_key = user_input[CONF_API_KEY].strip()
+            if api_key != entry.data[CONF_API_KEY]:
+                self._async_abort_entries_match({CONF_API_KEY: api_key})
             resolved = _resolve_expiry(user_input)
             errors = _expiry_errors(resolved) or await _async_validate_key(
                 self.hass, api_key
@@ -211,6 +213,8 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         if user_input is not None:
             new_key = user_input.get(CONF_API_KEY, "").strip()
+            if new_key and new_key != entry.data[CONF_API_KEY]:
+                self._async_abort_entries_match({CONF_API_KEY: new_key})
             resolved = _resolve_expiry(user_input)
             errors = _expiry_errors(resolved)
             if new_key and not errors:
