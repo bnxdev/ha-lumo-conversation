@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - 2026-12-19
 
 - **Breaking change:** Remove legacy `AbstractConversationAgent` / `conversation.async_set_agent` registration. Anyone referencing `agent_id` by config entry ID in automations or pipelines must switch to the entity ID (for example `conversation.proton_lumo_conversation`).
 - Prevent configuring duplicate API keys across entries in reconfigure and reauthentication flows.
