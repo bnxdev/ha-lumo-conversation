@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Anslut Proton Lumo",
+        "description": "Skapa en nyckel i Lumo under API > API-nycklar och klistra in den här.",
+        "data": {
+          "api_key": "API-nyckel",
+          "expires_in": "Nyckelns giltighetstid",
+          "expires": "Utgångsdatum (valfritt)"
+        },
+        "data_description": {
+          "expires_in": "Välj livslängd för nyckeln du just skapat, eller välj \"Eget datum\" för att ange det exakta datumet nedan. Home Assistant varnar dig 14 och 3 dagar innan nyckeln går ut.",
+          "expires": "Används bara när \"Nyckelns giltighetstid\" är inställd på \"Eget datum\"."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Uppdatera Lumo API-nyckeln",
+        "description": "Lumo API avvisade den sparade nyckeln. Ange en ny.",
+        "data": {
+          "api_key": "API-nyckel",
+          "expires_in": "Nyckelns giltighetstid",
+          "expires": "Utgångsdatum (valfritt)"
+        },
+        "data_description": {
+          "expires_in": "Välj livslängd för nyckeln du just skapat, eller välj \"Eget datum\" för att ange det exakta datumet nedan. Home Assistant varnar dig 14 och 3 dagar innan nyckeln går ut.",
+          "expires": "Används bara när \"Nyckelns giltighetstid\" är inställd på \"Eget datum\"."
+        }
+      },
+      "reconfigure": {
+        "title": "Byt Lumo API-nyckel",
+        "description": "Byt ut API-nyckeln innan den går ut, eller rätta utgångsdatumet för den nuvarande. Inget ändras förrän du skickar, och en ny nyckel kontrolleras mot Lumo först.",
+        "data": {
+          "api_key": "Ny API-nyckel (valfritt)",
+          "expires_in": "Nyckelns giltighetstid",
+          "expires": "Utgångsdatum (valfritt)"
+        },
+        "data_description": {
+          "api_key": "Skapa den i Lumo under API > API-nycklar. Lämna tomt för att behålla den nuvarande nyckeln och bara ändra dess utgångsdatum.",
+          "expires_in": "Välj livslängd för nyckeln du just skapat, eller välj \"Eget datum\" för att ange det exakta datumet nedan. Home Assistant varnar dig 14 och 3 dagar innan nyckeln går ut.",
+          "expires": "Visar det utgångsdatum som just nu är sparat. Du kan redigera det manuellt, välja något av förinställningarna ovan eller välja \"Inte inställt\" för att rensa det och stänga av påminnelser. Ändringarna syns först när du skickar."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Lumo API avvisade den här nyckeln: {message}",
+      "cannot_connect": "Det gick inte att nå Lumo API.",
+      "rate_limited": "Lumo API begränsar den här nyckeln: {message}",
+      "api_error": "Lumo API returnerade ett fel: {message}",
+      "expiry_in_past": "Det här datumet har redan passerat.",
+      "expiry_required": "Ange datumet, eller välj ett annat alternativ ovan."
+    },
+    "abort": {
+      "already_configured": "Den här API-nyckeln är redan konfigurerad.",
+      "reauth_successful": "API-nyckeln uppdaterades.",
+      "reconfigure_successful": "Inställningarna för API-nyckeln uppdaterades."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Modell",
+          "prompt": "Instruktioner",
+          "llm_hass_api": "Styr Home Assistant",
+          "reasoning_effort": "Resonemangsinsats",
+          "web_search": "Webbsökning",
+          "max_tokens": "Max antal tokens i svaret"
+        },
+        "data_description": {
+          "prompt": "Hur Lumo ska bete sig. Mallar stöds.",
+          "llm_hass_api": "De Home Assistant-API:er som Lumo får använda. Lämna tomt för en agent som bara används för chatt.",
+          "reasoning_effort": "Mer resonerande ger bättre svar på svåra frågor, men långsammare svar och högre kostnad. Alla modeller stöder inte alla nivåer.",
+          "web_search": "Låt Lumo söka på webben medan den svarar.",
+          "max_tokens": "Lämna tomt för att använda modellens egen gräns. Modellens resonerande räknas in i gränsen, så ett lågt värde kan göra att det inte blir något utrymme kvar för svaret."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Ingen",
+        "medium": "Medel",
+        "high": "Hög",
+        "max": "Max"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Inte inställd – påminn mig inte",
+        "date": "Eget datum",
+        "30": "30 dagar från i dag",
+        "90": "90 dagar från i dag",
+        "180": "180 dagar från i dag",
+        "365": "1 år från i dag"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "Bilagan {name} överskrider storleksgränsen på {limit} MiB."
+    },
+    "attachment_unreadable": {
+      "message": "Det gick inte att läsa bilagan {name}: {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo tar bara emot bilagor som är bilder, fick {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo fick slut på svarstokens under resonemanget. Öka eller rensa värdet för maximalt antal svarstokens."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo returnerade ett resonemang utan svar."
+    },
+    "empty_response": {
+      "message": "Lumo returnerade ett tomt svar."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo skickade ogiltiga argument för verktyget {tool}."
+    },
+    "key_rejected": {
+      "message": "Lumo-API:et avvisade nyckeln: {message}. Ange en ny nyckel för att fortsätta."
+    },
+    "api_error": {
+      "message": "Fel vid kommunikation med Lumo-API:et: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo nådde maxgränsen på {limit} verktygsanrop utan att ge ett slutligt svar."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "Lumo-API-nyckeln går ut den {date}",
+      "description": "API-nyckeln för {name} går ut den {date}. Därefter slutar Lumo att svara.\n\nSkapa en ny nyckel i Lumo under API > API keys och öppna sedan Inställningar > Enheter och tjänster > {name}, välj Konfigurera om i menyn och ange den nya nyckeln med dess utgångsdatum."
+    },
+    "key_expiring_soon": {
+      "title": "Lumo-API-nyckeln går ut den {date}",
+      "description": "API-nyckeln för {name} går ut den {date}, vilket bara är några dagar bort. Därefter slutar Lumo att svara.\n\nSkapa en ny nyckel i Lumo under API > API keys och öppna sedan Inställningar > Enheter och tjänster > {name}, välj Konfigurera om i menyn och ange den nya nyckeln med dess utgångsdatum."
+    },
+    "key_expired": {
+      "title": "Lumo-API-nyckeln gick ut den {date}",
+      "description": "API-nyckeln för {name} gick ut den {date}, så Lumo kan inte längre svara.\n\nSkapa en ny nyckel i Lumo under API > API keys och öppna sedan Inställningar > Enheter och tjänster > {name}, välj Konfigurera om i menyn och ange den nya nyckeln med dess utgångsdatum.\n\nOm nyckeln fortfarande fungerar, korrigera dess utgångsdatum på samma ställe."
+    }
+  }
+}

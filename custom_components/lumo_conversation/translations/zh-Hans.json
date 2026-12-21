@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接 Proton Lumo",
+        "description": "在 Lumo 的 API > API 密钥中创建一个密钥，然后粘贴到这里。",
+        "data": {
+          "api_key": "API 密钥",
+          "expires_in": "密钥有效期",
+          "expires": "到期日期（可选）"
+        },
+        "data_description": {
+          "expires_in": "选择你刚创建的密钥的有效期限，或选择“自定义日期”以在下方输入具体日期。Home Assistant 会在密钥到期前 14 天和 3 天时提醒你。",
+          "expires": "仅当“密钥有效期”设为“自定义日期”时使用。"
+        }
+      },
+      "reauth_confirm": {
+        "title": "更新 Lumo API 密钥",
+        "description": "Lumo API 拒绝了已保存的密钥。请输入一个新密钥。",
+        "data": {
+          "api_key": "API 密钥",
+          "expires_in": "密钥有效期",
+          "expires": "到期日期（可选）"
+        },
+        "data_description": {
+          "expires_in": "选择你刚创建的密钥的有效期限，或选择“自定义日期”以在下方输入具体日期。Home Assistant 会在密钥到期前 14 天和 3 天时提醒你。",
+          "expires": "仅当“密钥有效期”设为“自定义日期”时使用。"
+        }
+      },
+      "reconfigure": {
+        "title": "更改 Lumo API 密钥",
+        "description": "在密钥到期前更换新密钥，或修正当前密钥的到期日期。提交前不会发生任何更改，并且新密钥会先由 Lumo 验证。",
+        "data": {
+          "api_key": "新 API 密钥（可选）",
+          "expires_in": "密钥有效期",
+          "expires": "到期日期（可选）"
+        },
+        "data_description": {
+          "api_key": "在 Lumo 的 API > API 密钥中创建。留空则保留当前密钥，仅更改其到期日期。",
+          "expires_in": "选择你刚创建的密钥的有效期限，或选择“自定义日期”以在下方输入具体日期。Home Assistant 会在密钥到期前 14 天和 3 天时提醒你。",
+          "expires": "显示当前保存的到期日期。你可以手动编辑，也可以选择上方的任一预设选项，或选择“未设置”以清除该日期并关闭提醒。提交后你才能看到更改结果。"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Lumo API 拒绝了这个密钥：{message}",
+      "cannot_connect": "无法连接到 Lumo API。",
+      "rate_limited": "Lumo API 正在限制此密钥：{message}",
+      "api_error": "Lumo API 返回了错误：{message}",
+      "expiry_in_past": "该日期已经过去。",
+      "expiry_required": "请输入日期，或选择上方的其他选项。"
+    },
+    "abort": {
+      "already_configured": "此 API 密钥已设置。",
+      "reauth_successful": "API 密钥已更新。",
+      "reconfigure_successful": "API 密钥设置已更新。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "模型",
+          "prompt": "指令",
+          "llm_hass_api": "控制 Home Assistant",
+          "reasoning_effort": "推理强度",
+          "web_search": "网络搜索",
+          "max_tokens": "最大响应 token 数"
+        },
+        "data_description": {
+          "prompt": "Lumo 的行为方式。支持模板。",
+          "llm_hass_api": "Lumo 可使用的 Home Assistant API。留空则仅作为聊天助手。",
+          "reasoning_effort": "推理越多，回答难题的效果越好，但回复更慢、费用更高。并非所有模型都支持所有级别。",
+          "web_search": "允许 Lumo 在回答时搜索网络。",
+          "max_tokens": "留空则使用模型自身的上限。模型的推理也会计入该上限，因此数值过低可能导致没有余量留给回答。"
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "无",
+        "medium": "中",
+        "high": "高",
+        "max": "最高"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "未设置——不要提醒我",
+        "date": "自定义日期",
+        "30": "从今天起 30 天后",
+        "90": "从今天起 90 天后",
+        "180": "从今天起 180 天后",
+        "365": "从今天起 1 年后"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "附件 {name} 超过了 {limit} MiB 的大小上限。"
+    },
+    "attachment_unreadable": {
+      "message": "无法读取附件 {name}：{error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo 仅接受图片附件，收到的是 {mime_type}。"
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo 在推理过程中用尽了回复令牌。请调高或清空最大回复令牌数。"
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo 返回了推理内容，但没有给出回答。"
+    },
+    "empty_response": {
+      "message": "Lumo 返回了空响应。"
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo 为工具 {tool} 发送了无效参数。"
+    },
+    "key_rejected": {
+      "message": "Lumo API 拒绝了这个密钥：{message}。请输入新密钥以继续。"
+    },
+    "api_error": {
+      "message": "与 Lumo API 通信时出错：{message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo 达到了 {limit} 次工具调用的上限，仍未给出最终回答。"
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "Lumo API 密钥将于 {date} 过期",
+      "description": "{name} 的 API 密钥将于 {date} 过期。过期后，Lumo 将停止回答。\n\n请在 Lumo 的 API > API 密钥中创建新密钥，然后打开 设置 > 设备与服务 > {name}，从菜单中选择“重新配置”，输入新密钥及其到期日期。"
+    },
+    "key_expiring_soon": {
+      "title": "Lumo API 密钥将于 {date} 过期",
+      "description": "{name} 的 API 密钥将于 {date} 过期，距今只剩几天。过期后，Lumo 将停止回答。\n\n请在 Lumo 的 API > API 密钥中创建新密钥，然后打开 设置 > 设备与服务 > {name}，从菜单中选择“重新配置”，输入新密钥及其到期日期。"
+    },
+    "key_expired": {
+      "title": "Lumo API 密钥已于 {date} 过期",
+      "description": "{name} 的 API 密钥已于 {date} 过期，因此 Lumo 无法再回答。\n\n请在 Lumo 的 API > API 密钥中创建新密钥，然后打开 设置 > 设备与服务 > {name}，从菜单中选择“重新配置”，输入新密钥及其到期日期。\n\n如果密钥仍然有效，请在同一位置更正其到期日期。"
+    }
+  }
+}

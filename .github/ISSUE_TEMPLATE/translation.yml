@@ -1,0 +1,58 @@
+name: Translation
+description: Correct a translated text, or add a language.
+title: "Translation: "
+labels: ["translation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping. The translations were made by machine with the Proton Translate API and have not been checked by a native speaker, so corrections are very welcome.
+
+        The files are in [`custom_components/lumo_conversation/translations`](https://github.com/bnxdev/ha-lumo-conversation/tree/main/custom_components/lumo_conversation/translations), one for each language, with [`en.json`](https://github.com/bnxdev/ha-lumo-conversation/blob/main/custom_components/lumo_conversation/translations/en.json) as the original. If you prefer, open a pull request that changes the file instead of this issue.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is this about?
+      options:
+        - A correction to an existing translation
+        - A new language
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: The name of the language and, if you know it, its code as Home Assistant uses it (the name of the file).
+      placeholder: "German (de)"
+    validations:
+      required: true
+  - type: textarea
+    id: corrections
+    attributes:
+      label: Corrections
+      description: |
+        For each text: where it is shown or its key in the file, what it says now, and what it should say. Add a reason if it is not obvious, such as the wording Home Assistant or Lumo itself uses.
+      placeholder: |
+        Key: config.step.user.title
+        Now: ...
+        Should be: ...
+    validations:
+      required: false
+  - type: textarea
+    id: file
+    attributes:
+      label: Translation file
+      description: |
+        For a new language, or many corrections at once: the whole file. Copy `en.json`, translate the texts on the right of each line and paste the result here.
+      render: json
+    validations:
+      required: false
+  - type: markdown
+    attributes:
+      value: |
+        When translating, please:
+
+        - Keep everything in curly braces, such as `{name}` or `{date}`, exactly as it is. Home Assistant puts a value there.
+        - Leave the keys on the left of each line unchanged, and keep line breaks (`\n`) where they are.
+        - Do not translate the names Lumo, Proton, Home Assistant and Assist.
+        - For menus and buttons of Home Assistant or Lumo, such as "Settings > Devices & services", use the wording they show in your language.

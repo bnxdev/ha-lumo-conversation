@@ -42,8 +42,13 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: requirements_*.txt
-      # Home Assistant is installed too: the type check reads its types.
-      - run: uv pip install --system -r requirements_lint.txt
+      # Two installs: first brings Home Assistant, the second installs dependencies
+      # to the correct versions that the HA release was shipped with.
+      - name: Install the requirements
+        run: |
+          uv pip install --system -r requirements_lint.txt
+          ha="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent)')"
+          uv pip install --system -c "$ha/package_constraints.txt" -r requirements_lint.txt
       - run: ruff check --output-format=github .
       - run: ruff format --check .
       - run: mypy
@@ -128,7 +133,13 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: requirements_test.txt
-      - run: uv pip install --system -r requirements_test.txt
+      # Two installs: first brings Home Assistant, the second installs dependencies
+      # to the correct versions that the HA release was shipped with.
+      - name: Install the requirements
+        run: |
+          uv pip install --system -r requirements_test.txt
+          ha="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent)')"
+          uv pip install --system -c "$ha/package_constraints.txt" -r requirements_test.txt
       - run: pytest tests/test_live.py
         env:
           LUMO_API_KEY: ${{ secrets.LUMO_API_KEY }}

@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Proton Lumo verbinden",
+        "description": "Maak een sleutel aan in Lumo onder API > API keys en plak deze hier.",
+        "data": {
+          "api_key": "API-sleutel",
+          "expires_in": "Sleutel verloopt",
+          "expires": "Vervaldatum (optioneel)"
+        },
+        "data_description": {
+          "expires_in": "Kies de geldigheidsduur voor de sleutel die je zojuist hebt aangemaakt, of kies \"Aangepaste datum\" om hieronder de exacte datum in te voeren. Home Assistant waarschuwt je 14 en 3 dagen voordat de sleutel verloopt.",
+          "expires": "Alleen gebruikt wanneer \"Sleutel verloopt\" op \"Aangepaste datum\" staat."
+        }
+      },
+      "reauth_confirm": {
+        "title": "De Lumo API-sleutel bijwerken",
+        "description": "De Lumo API heeft de opgeslagen sleutel geweigerd. Voer een nieuwe in.",
+        "data": {
+          "api_key": "API-sleutel",
+          "expires_in": "Sleutel verloopt",
+          "expires": "Vervaldatum (optioneel)"
+        },
+        "data_description": {
+          "expires_in": "Kies de geldigheidsduur voor de sleutel die je zojuist hebt aangemaakt, of kies \"Aangepaste datum\" om hieronder de exacte datum in te voeren. Home Assistant waarschuwt je 14 en 3 dagen voordat de sleutel verloopt.",
+          "expires": "Alleen gebruikt wanneer \"Sleutel verloopt\" op \"Aangepaste datum\" staat."
+        }
+      },
+      "reconfigure": {
+        "title": "De Lumo API-sleutel wijzigen",
+        "description": "Vervang de API-sleutel voordat deze verloopt, of corrigeer de vervaldatum van de huidige sleutel. Er verandert niets totdat je opslaat, en een nieuwe sleutel wordt eerst met Lumo gecontroleerd.",
+        "data": {
+          "api_key": "Nieuwe API-sleutel (optioneel)",
+          "expires_in": "Sleutel verloopt",
+          "expires": "Vervaldatum (optioneel)"
+        },
+        "data_description": {
+          "api_key": "Maak deze aan in Lumo onder API > API keys. Laat leeg om de huidige sleutel te behouden en alleen de vervaldatum ervan te wijzigen.",
+          "expires_in": "Kies de geldigheidsduur voor de sleutel die je zojuist hebt aangemaakt, of kies \"Aangepaste datum\" om hieronder de exacte datum in te voeren. Home Assistant waarschuwt je 14 en 3 dagen voordat de sleutel verloopt.",
+          "expires": "Toont de momenteel opgeslagen vervaldatum. Je kunt deze handmatig bewerken, of een van de vooraf ingestelde opties hierboven selecteren, of \"Niet ingesteld\" kiezen om deze te wissen en herinneringen uit te schakelen. Je ziet de wijzigingen pas na het opslaan."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "De Lumo API heeft deze sleutel geweigerd: {message}",
+      "cannot_connect": "Kon de Lumo API niet bereiken.",
+      "rate_limited": "De Lumo API beperkt deze sleutel: {message}",
+      "api_error": "De Lumo API gaf een fout terug: {message}",
+      "expiry_in_past": "Deze datum is al verstreken.",
+      "expiry_required": "Voer de datum in, of kies hierboven een andere optie."
+    },
+    "abort": {
+      "already_configured": "Deze API-sleutel is al ingesteld.",
+      "reauth_successful": "De API-sleutel is bijgewerkt.",
+      "reconfigure_successful": "De instellingen van de API-sleutel zijn bijgewerkt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Model",
+          "prompt": "Instructies",
+          "llm_hass_api": "Home Assistant aansturen",
+          "reasoning_effort": "Redeneerinspanning",
+          "web_search": "Webzoekopdracht",
+          "max_tokens": "Maximale respons-tokens"
+        },
+        "data_description": {
+          "prompt": "Hoe Lumo zich moet gedragen. Sjablonen worden ondersteund.",
+          "llm_hass_api": "De Home Assistant-api's die Lumo mag gebruiken. Laat leeg voor een agent die alleen chat.",
+          "reasoning_effort": "Meer redeneervermogen geeft betere antwoorden op moeilijke vragen, maar ook langzamer reacties en hogere kosten. Niet elk model ondersteunt elk niveau.",
+          "web_search": "Laat Lumo het web doorzoeken tijdens het antwoorden.",
+          "max_tokens": "Laat leeg om de eigen limiet van het model te gebruiken. De redenering van het model telt mee voor de limiet, dus een lage waarde kan geen ruimte overlaten voor het antwoord."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Geen",
+        "medium": "Gemiddeld",
+        "high": "Hoog",
+        "max": "Maximaal"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Niet ingesteld - geen herinnering",
+        "date": "Aangepaste datum",
+        "30": "Over 30 dagen",
+        "90": "Over 90 dagen",
+        "180": "Over 180 dagen",
+        "365": "Over 1 jaar"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "Bijlage {name} is groter dan de limiet van {limit} MiB."
+    },
+    "attachment_unreadable": {
+      "message": "Kon bijlage {name} niet lezen: {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo accepteert alleen afbeeldingen als bijlage, maar kreeg {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo had geen responstokens meer over tijdens het redeneren. Verhoog of wis het maximum aantal responstokens."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo gaf een redenering zonder antwoord terug."
+    },
+    "empty_response": {
+      "message": "Lumo gaf een leeg antwoord terug."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo stuurde ongeldige argumenten voor tool {tool}."
+    },
+    "key_rejected": {
+      "message": "De Lumo API heeft de sleutel geweigerd: {message}. Voer een nieuwe sleutel in om verder te gaan."
+    },
+    "api_error": {
+      "message": "Fout bij het communiceren met de Lumo API: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo bereikte het maximum van {limit} tool-aanroepen zonder een definitief antwoord te geven."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "De Lumo API-sleutel verloopt op {date}",
+      "description": "De API-sleutel van {name} verloopt op {date}. Daarna stopt Lumo met antwoorden.\n\nMaak een nieuwe sleutel aan in Lumo onder API > API keys, open dan Instellingen > Apparaten en diensten > {name}, kies Opnieuw configureren in het menu en voer de nieuwe sleutel in met de vervaldatum."
+    },
+    "key_expiring_soon": {
+      "title": "De Lumo API-sleutel verloopt op {date}",
+      "description": "De API-sleutel van {name} verloopt op {date}, over slechts een paar dagen. Daarna stopt Lumo met antwoorden.\n\nMaak een nieuwe sleutel aan in Lumo onder API > API keys, open dan Instellingen > Apparaten en diensten > {name}, kies Opnieuw configureren in het menu en voer de nieuwe sleutel in met de vervaldatum."
+    },
+    "key_expired": {
+      "title": "De Lumo API-sleutel is verlopen op {date}",
+      "description": "De API-sleutel van {name} is verlopen op {date}, dus Lumo kan niet meer antwoorden.\n\nMaak een nieuwe sleutel aan in Lumo onder API > API keys, open dan Instellingen > Apparaten en diensten > {name}, kies Opnieuw configureren in het menu en voer de nieuwe sleutel in met de vervaldatum.\n\nAls de sleutel nog werkt, pas dan de vervaldatum op dezelfde plek aan."
+    }
+  }
+}

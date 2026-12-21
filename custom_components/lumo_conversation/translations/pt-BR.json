@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectar o Proton Lumo",
+        "description": "Crie uma chave no Lumo em API > API keys e cole-a aqui.",
+        "data": {
+          "api_key": "Chave de API",
+          "expires_in": "Validade da chave",
+          "expires": "Data de validade (opcional)"
+        },
+        "data_description": {
+          "expires_in": "Selecione a validade da chave que você acabou de criar ou escolha \"Data personalizada\" para informar a data exata abaixo. O Home Assistant vai avisar você 14 e 3 dias antes de a chave expirar.",
+          "expires": "Usado apenas quando \"Validade da chave\" está definido como \"Data personalizada\"."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Atualizar a chave de API do Lumo",
+        "description": "A API do Lumo rejeitou a chave salva. Informe uma nova.",
+        "data": {
+          "api_key": "Chave de API",
+          "expires_in": "Validade da chave",
+          "expires": "Data de validade (opcional)"
+        },
+        "data_description": {
+          "expires_in": "Selecione a validade da chave que você acabou de criar ou escolha \"Data personalizada\" para informar a data exata abaixo. O Home Assistant vai avisar você 14 e 3 dias antes de a chave expirar.",
+          "expires": "Usado apenas quando \"Validade da chave\" está definido como \"Data personalizada\"."
+        }
+      },
+      "reconfigure": {
+        "title": "Alterar a chave de API do Lumo",
+        "description": "Substitua a chave de API antes que ela expire ou corrija a data de validade da chave atual. Nada muda até você enviar, e uma nova chave é verificada primeiro com o Lumo.",
+        "data": {
+          "api_key": "Nova chave de API (opcional)",
+          "expires_in": "Validade da chave",
+          "expires": "Data de validade (opcional)"
+        },
+        "data_description": {
+          "api_key": "Crie-a no Lumo em API > API keys. Deixe em branco para manter a chave atual e alterar apenas a validade.",
+          "expires_in": "Selecione a validade da chave que você acabou de criar ou escolha \"Data personalizada\" para informar a data exata abaixo. O Home Assistant vai avisar você 14 e 3 dias antes de a chave expirar.",
+          "expires": "Mostra a data de validade atualmente salva. Você pode editá-la manualmente, selecionar qualquer uma das opções predefinidas acima ou escolher \"Não definida\" para limpá-la e desativar os lembretes. As alterações só aparecem depois de enviar."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "A API do Lumo rejeitou esta chave: {message}",
+      "cannot_connect": "Não foi possível acessar a API do Lumo.",
+      "rate_limited": "A API do Lumo está limitando esta chave: {message}",
+      "api_error": "A API do Lumo retornou um erro: {message}",
+      "expiry_in_past": "Esta data já passou.",
+      "expiry_required": "Informe a data ou escolha outra opção acima."
+    },
+    "abort": {
+      "already_configured": "Esta chave de API já está configurada.",
+      "reauth_successful": "A chave de API foi atualizada.",
+      "reconfigure_successful": "As configurações da chave de API foram atualizadas."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Modelo",
+          "prompt": "Instruções",
+          "llm_hass_api": "Controlar o Home Assistant",
+          "reasoning_effort": "Esforço de raciocínio",
+          "web_search": "Busca na web",
+          "max_tokens": "Máximo de tokens da resposta"
+        },
+        "data_description": {
+          "prompt": "Como o Lumo deve se comportar. Templates são aceitos.",
+          "llm_hass_api": "As APIs do Home Assistant que o Lumo pode usar. Deixe em branco para um agente só de conversa.",
+          "reasoning_effort": "Mais raciocínio gera respostas melhores para perguntas difíceis, mas respostas mais lentas e custo mais alto. Nem todo modelo é compatível com todos os níveis.",
+          "web_search": "Permitir que o Lumo pesquise na web enquanto responde.",
+          "max_tokens": "Deixe em branco para usar o limite do próprio modelo. O raciocínio do modelo conta para o limite, então um valor baixo pode não deixar espaço para a resposta."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Nenhum",
+        "medium": "Médio",
+        "high": "Alto",
+        "max": "Máximo"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Não definido – não quero receber lembrete",
+        "date": "Data personalizada",
+        "30": "Daqui a 30 dias",
+        "90": "Daqui a 90 dias",
+        "180": "Daqui a 180 dias",
+        "365": "Daqui a 1 ano"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "O anexo {name} excede o limite de tamanho de {limit} MiB."
+    },
+    "attachment_unreadable": {
+      "message": "Não foi possível ler o anexo {name}: {error}"
+    },
+    "attachment_not_image": {
+      "message": "O Lumo só aceita anexos de imagem; recebido {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "O Lumo ficou sem tokens de resposta durante o raciocínio. Aumente ou limpe o máximo de tokens de resposta."
+    },
+    "reasoning_without_answer": {
+      "message": "O Lumo retornou raciocínio sem uma resposta."
+    },
+    "empty_response": {
+      "message": "O Lumo retornou uma resposta vazia."
+    },
+    "invalid_tool_arguments": {
+      "message": "O Lumo enviou argumentos inválidos para a ferramenta {tool}."
+    },
+    "key_rejected": {
+      "message": "A API do Lumo rejeitou a chave: {message}. Informe uma nova chave para continuar."
+    },
+    "api_error": {
+      "message": "Erro ao se comunicar com a API do Lumo: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "O Lumo atingiu o máximo de {limit} chamadas de ferramentas sem produzir uma resposta final."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "A chave de API do Lumo expira em {date}",
+      "description": "A chave de API de {name} expira em {date}. Depois disso, o Lumo deixará de responder.\n\nCrie uma nova chave no Lumo em API > API keys e, em seguida, abra Configurações > Dispositivos e serviços > {name}, escolha Reconfigurar no menu e informe a nova chave com a data de expiração."
+    },
+    "key_expiring_soon": {
+      "title": "A chave de API do Lumo expira em {date}",
+      "description": "A chave de API de {name} expira em {date}, ou seja, daqui a poucos dias. Depois disso, o Lumo deixará de responder.\n\nCrie uma nova chave no Lumo em API > API keys e, em seguida, abra Configurações > Dispositivos e serviços > {name}, escolha Reconfigurar no menu e informe a nova chave com a data de expiração."
+    },
+    "key_expired": {
+      "title": "A chave de API do Lumo expirou em {date}",
+      "description": "A chave de API de {name} expirou em {date}, então o Lumo não pode mais responder.\n\nCrie uma nova chave no Lumo em API > API keys e, em seguida, abra Configurações > Dispositivos e serviços > {name}, escolha Reconfigurar no menu e informe a nova chave com a data de expiração.\n\nSe a chave ainda funcionar, corrija a data de expiração no mesmo lugar."
+    }
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Proton Lumo 연결",
+        "description": "Lumo에서 API > API 키로 이동해 키를 생성한 다음 여기에 붙여 넣으세요.",
+        "data": {
+          "api_key": "API 키",
+          "expires_in": "키 만료",
+          "expires": "만료일(선택 사항)"
+        },
+        "data_description": {
+          "expires_in": "방금 생성한 키의 사용 기간을 선택하거나, \"사용자 지정 날짜\"를 선택해 아래에 정확한 날짜를 입력하세요. Home Assistant는 키 만료 14일 전과 3일 전에 알려 드립니다.",
+          "expires": "\"키 만료\"를 \"사용자 지정 날짜\"로 설정한 경우에만 사용됩니다."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Lumo API 키 업데이트",
+        "description": "저장된 키가 Lumo API에서 거부되었습니다. 새 키를 입력하세요.",
+        "data": {
+          "api_key": "API 키",
+          "expires_in": "키 만료",
+          "expires": "만료일(선택 사항)"
+        },
+        "data_description": {
+          "expires_in": "방금 생성한 키의 사용 기간을 선택하거나, \"사용자 지정 날짜\"를 선택해 아래에 정확한 날짜를 입력하세요. Home Assistant는 키 만료 14일 전과 3일 전에 알려 드립니다.",
+          "expires": "\"키 만료\"를 \"사용자 지정 날짜\"로 설정한 경우에만 사용됩니다."
+        }
+      },
+      "reconfigure": {
+        "title": "Lumo API 키 변경",
+        "description": "키가 만료되기 전에 교체하거나, 현재 키의 만료일을 수정하세요. 제출하기 전까지는 아무것도 변경되지 않으며, 새 키는 먼저 Lumo에서 확인됩니다.",
+        "data": {
+          "api_key": "새 API 키(선택 사항)",
+          "expires_in": "키 만료",
+          "expires": "만료일(선택 사항)"
+        },
+        "data_description": {
+          "api_key": "Lumo에서 API > API 키로 이동해 생성하세요. 현재 키는 유지하고 만료일만 변경하려면 비워 두세요.",
+          "expires_in": "방금 생성한 키의 사용 기간을 선택하거나, \"사용자 지정 날짜\"를 선택해 아래에 정확한 날짜를 입력하세요. Home Assistant는 키 만료 14일 전과 3일 전에 알려 드립니다.",
+          "expires": "현재 저장된 만료일을 표시합니다. 직접 수정하거나, 위의 사전 설정 옵션 중 하나를 선택하거나, \"설정 안 함\"을 선택해 지우고 알림을 비활성화할 수 있습니다. 제출한 후에만 변경 사항이 표시됩니다."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Lumo API에서 이 키를 거부했습니다: {message}",
+      "cannot_connect": "Lumo API에 연결할 수 없습니다.",
+      "rate_limited": "Lumo API에서 이 키의 사용을 제한하고 있습니다: {message}",
+      "api_error": "Lumo API에서 오류가 반환되었습니다: {message}",
+      "expiry_in_past": "이미 지난 날짜입니다.",
+      "expiry_required": "날짜를 입력하거나 위에서 다른 옵션을 선택하세요."
+    },
+    "abort": {
+      "already_configured": "이 API 키는 이미 설정되어 있습니다.",
+      "reauth_successful": "API 키가 업데이트되었습니다.",
+      "reconfigure_successful": "API 키 설정이 업데이트되었습니다."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "모델",
+          "prompt": "지침",
+          "llm_hass_api": "Home Assistant 제어",
+          "reasoning_effort": "추론 강도",
+          "web_search": "웹 검색",
+          "max_tokens": "최대 응답 토큰 수"
+        },
+        "data_description": {
+          "prompt": "Lumo의 동작 방식입니다. 템플릿을 지원합니다.",
+          "llm_hass_api": "Lumo가 사용할 수 있는 Home Assistant API입니다. 채팅 전용 에이전트로 사용하려면 비워 두세요.",
+          "reasoning_effort": "추론을 많이 할수록 어려운 질문에 더 나은 답을 얻을 수 있지만, 응답이 느려지고 비용이 높아집니다. 모든 모델이 모든 수준을 지원하는 것은 아닙니다.",
+          "web_search": "Lumo가 답변하는 동안 웹을 검색할 수 있습니다.",
+          "max_tokens": "모델 자체의 한도를 사용하려면 비워 두세요. 모델의 추론도 한도에 포함되므로, 값이 너무 낮으면 답변할 여유가 남지 않을 수 있습니다."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "없음",
+        "medium": "중간",
+        "high": "높음",
+        "max": "최대"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "설정 안 함 - 알림 받지 않음",
+        "date": "사용자 지정 날짜",
+        "30": "오늘부터 30일",
+        "90": "오늘부터 90일",
+        "180": "오늘부터 180일",
+        "365": "오늘부터 1년"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "첨부 파일 {name}이(가) {limit} MiB 크기 제한을 초과합니다."
+    },
+    "attachment_unreadable": {
+      "message": "첨부 파일 {name}을(를) 읽을 수 없습니다: {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo는 이미지 첨부 파일만 허용하는데 {mime_type} 형식이 입력되었습니다."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo가 추론 중에 응답 토큰을 모두 소진했습니다. 최대 응답 토큰을 늘리거나 초기화하세요."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo가 답변 없이 추론만 반환했습니다."
+    },
+    "empty_response": {
+      "message": "Lumo가 빈 응답을 반환했습니다."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo가 도구 {tool}에 잘못된 인수를 보냈습니다."
+    },
+    "key_rejected": {
+      "message": "Lumo API가 키를 거부했습니다: {message}. 계속하려면 새 키를 입력하세요."
+    },
+    "api_error": {
+      "message": "Lumo API와 통신하는 중 오류 발생: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo가 최종 답변을 생성하지 못한 채 최대 {limit}회의 도구 호출에 도달했습니다."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "Lumo API 키가 {date}에 만료됩니다",
+      "description": "{name}의 API 키가 {date}에 만료됩니다. 이후 Lumo는 응답을 중단합니다.\n\nLumo에서 API > API 키로 이동해 새 키를 만든 다음, 설정 > 장치 및 서비스 > {name}을(를) 열어 메뉴에서 재구성을 선택하고 만료 날짜와 함께 새 키를 입력하세요."
+    },
+    "key_expiring_soon": {
+      "title": "Lumo API 키가 {date}에 만료됩니다",
+      "description": "{name}의 API 키가 {date}에 만료되며, 며칠 남지 않았습니다. 이후 Lumo는 응답을 중단합니다.\n\nLumo에서 API > API 키로 이동해 새 키를 만든 다음, 설정 > 장치 및 서비스 > {name}을(를) 열어 메뉴에서 재구성을 선택하고 만료 날짜와 함께 새 키를 입력하세요."
+    },
+    "key_expired": {
+      "title": "Lumo API 키가 {date}에 만료되었습니다",
+      "description": "{name}의 API 키가 {date}에 만료되어 Lumo가 더 이상 응답할 수 없습니다.\n\nLumo에서 API > API 키로 이동해 새 키를 만든 다음, 설정 > 장치 및 서비스 > {name}을(를) 열어 메뉴에서 재구성을 선택하고 만료 날짜와 함께 새 키를 입력하세요.\n\n키가 아직 작동한다면 같은 위치에서 만료 날짜를 수정하세요."
+    }
+  }
+}
