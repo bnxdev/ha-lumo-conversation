@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "更新 Lumo API 密钥",
-        "description": "Lumo API 拒绝了已保存的密钥。请输入一个新密钥。",
+        "description": "Lumo API 拒绝接受已保存的密钥。请重新输入一个。旧密钥的到期日期已清除，请在下方设置新密钥的到期日期，以便继续收到提醒。",
         "data": {
           "api_key": "API 密钥",
           "expires_in": "密钥有效期",

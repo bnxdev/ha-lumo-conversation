@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Actualizar la clave API de Lumo",
-        "description": "La API de Lumo rechazó la clave guardada. Introduce una nueva.",
+        "description": "La API de Lumo ha rechazado la clave guardada. Introduce una nueva. Se ha eliminado la fecha de caducidad guardada para la clave anterior, así que indica abajo la de la nueva clave para seguir recibiendo recordatorios.",
         "data": {
           "api_key": "Clave API",
           "expires_in": "Caducidad de la clave",

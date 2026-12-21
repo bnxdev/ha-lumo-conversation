@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Atualizar a chave de API do Lumo",
-        "description": "A API do Lumo rejeitou a chave salva. Informe uma nova.",
+        "description": "A API do Lumo rejeitou a chave salva. Insira uma nova. A data de validade salva para a chave antiga foi apagada, então defina abaixo a data da nova chave para continuar recebendo lembretes.",
         "data": {
           "api_key": "Chave de API",
           "expires_in": "Validade da chave",

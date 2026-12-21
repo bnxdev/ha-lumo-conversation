@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Update the Lumo API key",
-        "description": "The Lumo API rejected the saved key. Enter a new one.",
+        "description": "The Lumo API rejected the saved key. Enter a new one. The expiry date saved for the old key is also cleared, make sure to set a new one below to keep getting expiry reminders.",
         "data": {
           "api_key": "API key",
           "expires_in": "Key expires",

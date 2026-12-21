@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Aktualizovat klíč API Lumo",
-        "description": "API Lumo odmítlo uložený klíč. Zadejte nový.",
+        "description": "API Lumo odmítlo uložený klíč. Zadejte nový. Datum vypršení uložené pro starý klíč je vymazáno, proto níže nastavte datum vypršení nového klíče, abyste dál dostávali připomínky.",
         "data": {
           "api_key": "Klíč API",
           "expires_in": "Platnost klíče",

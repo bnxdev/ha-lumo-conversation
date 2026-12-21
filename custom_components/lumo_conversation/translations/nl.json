@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "De Lumo API-sleutel bijwerken",
-        "description": "De Lumo API heeft de opgeslagen sleutel geweigerd. Voer een nieuwe in.",
+        "description": "De Lumo API heeft de opgeslagen sleutel afgewezen. Voer een nieuwe in. De vervaldatum van de oude sleutel is gewist, dus stel hieronder de vervaldatum van de nieuwe sleutel in om herinneringen te blijven ontvangen.",
         "data": {
           "api_key": "API-sleutel",
           "expires_in": "Sleutel verloopt",
