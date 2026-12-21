@@ -6,6 +6,7 @@
 - Retry on transient failures (HTTP 429, 502, 503 or 504)
 - Error messages of the conversation agent moved to the translation files
 - Linting and type checking with ruff and mypy
+- Translations for 16 languages, made by machine with the Proton Translate API
 
 ## 1.2.0 - 2026-12-19
 

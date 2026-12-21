@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Forbind Proton Lumo",
+        "description": "Opret en nøgle i Lumo under API > API-nøgler, og indsæt den her.",
+        "data": {
+          "api_key": "API-nøgle",
+          "expires_in": "Nøglen udløber",
+          "expires": "Udløbsdato (valgfri)"
+        },
+        "data_description": {
+          "expires_in": "Vælg levetiden for den nøgle, du lige har oprettet, eller vælg \"Egen dato\" for at indtaste den præcise dato nedenfor. Home Assistant advarer dig 14 og 3 dage før, nøglen udløber.",
+          "expires": "Bruges kun, når \"Nøglen udløber\" er sat til \"Egen dato\"."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opdater Lumo API-nøglen",
+        "description": "Lumo API afviste den gemte nøgle. Indtast en ny.",
+        "data": {
+          "api_key": "API-nøgle",
+          "expires_in": "Nøglen udløber",
+          "expires": "Udløbsdato (valgfri)"
+        },
+        "data_description": {
+          "expires_in": "Vælg levetiden for den nøgle, du lige har oprettet, eller vælg \"Egen dato\" for at indtaste den præcise dato nedenfor. Home Assistant advarer dig 14 og 3 dage før, nøglen udløber.",
+          "expires": "Bruges kun, når \"Nøglen udløber\" er sat til \"Egen dato\"."
+        }
+      },
+      "reconfigure": {
+        "title": "Skift Lumo API-nøgle",
+        "description": "Udskift API-nøglen, før den udløber, eller ret udløbsdatoen for den nuværende. Intet ændres, før du gemmer, og en ny nøgle bliver først kontrolleret hos Lumo.",
+        "data": {
+          "api_key": "Ny API-nøgle (valgfri)",
+          "expires_in": "Nøglen udløber",
+          "expires": "Udløbsdato (valgfri)"
+        },
+        "data_description": {
+          "api_key": "Opret den i Lumo under API > API-nøgler. Lad feltet stå tomt for at beholde den nuværende nøgle og kun ændre dens udløb.",
+          "expires_in": "Vælg levetiden for den nøgle, du lige har oprettet, eller vælg \"Egen dato\" for at indtaste den præcise dato nedenfor. Home Assistant advarer dig 14 og 3 dage før, nøglen udløber.",
+          "expires": "Viser den udløbsdato, der er gemt i øjeblikket. Du kan redigere den manuelt, vælge en af de forudindstillede muligheder ovenfor eller vælge \"Ikke angivet\" for at rydde den og slå påmindelser fra. Du ser først ændringerne, når du gemmer."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Lumo API afviste denne nøgle: {message}",
+      "cannot_connect": "Kunne ikke få forbindelse til Lumo API.",
+      "rate_limited": "Lumo API begrænser denne nøgle: {message}",
+      "api_error": "Lumo API returnerede en fejl: {message}",
+      "expiry_in_past": "Denne dato er allerede passeret.",
+      "expiry_required": "Indtast datoen, eller vælg en anden mulighed ovenfor."
+    },
+    "abort": {
+      "already_configured": "Denne API-nøgle er allerede opsat.",
+      "reauth_successful": "API-nøglen blev opdateret.",
+      "reconfigure_successful": "Indstillingerne for API-nøglen blev opdateret."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Model",
+          "prompt": "Instruktioner",
+          "llm_hass_api": "Styr Home Assistant",
+          "reasoning_effort": "Resonneringsindsats",
+          "web_search": "Websøgning",
+          "max_tokens": "Maksimalt antal svartokens"
+        },
+        "data_description": {
+          "prompt": "Hvordan Lumo skal opføre sig. Skabeloner understøttes.",
+          "llm_hass_api": "De Home Assistant-API'er, som Lumo må bruge. Lad feltet stå tomt for en agent, der kun bruges til chat.",
+          "reasoning_effort": "Mere resonnering giver bedre svar på svære spørgsmål, men langsommere svar og højere omkostninger. Ikke alle modeller understøtter alle niveauer.",
+          "web_search": "Lad Lumo søge på nettet, mens den svarer.",
+          "max_tokens": "Lad feltet stå tomt for at bruge modellens egen grænse. Modellens resonnering tæller med i grænsen, så en lav værdi kan efterlade for lidt plads til svaret."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Ingen",
+        "medium": "Middel",
+        "high": "Høj",
+        "max": "Maks."
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Ikke angivet – mind mig ikke om det",
+        "date": "Brugerdefineret dato",
+        "30": "30 dage fra i dag",
+        "90": "90 dage fra i dag",
+        "180": "180 dage fra i dag",
+        "365": "1 år fra i dag"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "Vedhæftningen {name} overstiger størrelsesgrænsen på {limit} MiB."
+    },
+    "attachment_unreadable": {
+      "message": "Kunne ikke læse vedhæftningen {name}: {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo accepterer kun billedvedhæftninger, fik {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo løb tør for svar-tokens under ræsonnering. Forhøj eller ryd maksimum antal svar-tokens."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo returnerede ræsonnering uden et svar."
+    },
+    "empty_response": {
+      "message": "Lumo returnerede et tomt svar."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo sendte ugyldige argumenter til værktøjet {tool}."
+    },
+    "key_rejected": {
+      "message": "Lumo API afviste nøglen: {message}. Indtast en ny nøgle for at fortsætte."
+    },
+    "api_error": {
+      "message": "Fejl ved kommunikation med Lumo API: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo nåede maksimum på {limit} værktøjskald uden at producere et endeligt svar."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "Lumo API-nøglen udløber den {date}",
+      "description": "API-nøglen til {name} udløber den {date}. Derefter holder Lumo op med at svare.\n\nOpret en ny nøgle i Lumo under API > API-nøgler, og gå derefter til Indstillinger > Enheder og tjenester > {name}, vælg Omkonfigurér i menuen, og indtast den nye nøgle med dens udløbsdato."
+    },
+    "key_expiring_soon": {
+      "title": "Lumo API-nøglen udløber den {date}",
+      "description": "API-nøglen til {name} udløber den {date}, som kun er få dage væk. Derefter holder Lumo op med at svare.\n\nOpret en ny nøgle i Lumo under API > API-nøgler, og gå derefter til Indstillinger > Enheder og tjenester > {name}, vælg Omkonfigurér i menuen, og indtast den nye nøgle med dens udløbsdato."
+    },
+    "key_expired": {
+      "title": "Lumo API-nøglen udløb den {date}",
+      "description": "API-nøglen til {name} udløb den {date}, så Lumo kan ikke længere svare.\n\nOpret en ny nøgle i Lumo under API > API-nøgler, og gå derefter til Indstillinger > Enheder og tjenester > {name}, vælg Omkonfigurér i menuen, og indtast den nye nøgle med dens udløbsdato.\n\nHvis nøglen stadig virker, så ret dens udløbsdato samme sted."
+    }
+  }
+}

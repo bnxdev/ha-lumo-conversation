@@ -105,10 +105,18 @@ Balance used: less than 0.01 credits
 
 This is an example from my setup and only intended as a guide - your setup will differ!
 
+## Translations
+
+The integration is available in Chinese (Simplified), Czech, Danish, Dutch, English, French, German, Italian, Japanese, Korean, Norwegian, Polish, Portuguese, Portuguese (Brazil), Russian, Spanish and Swedish. Home Assistant picks the one that matches your language.
+
+All but English were translated by machine, with the [Proton Translate API](https://developer.proton.me/translate-api), and have not been checked by a native speaker. To correct a text or add a language, [open a translation issue](https://github.com/bnxdev/ha-lumo-conversation/issues/new?template=translation.yml) or a pull request.
+
 ## Development
 
 ```sh
 pip install -r requirements_test.txt
+# Re-apply with versions that Home Assistant was shipped with (newer releases of HAs dependencies can break things).
+pip install -r requirements_test.txt -c "$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
 pytest
 ```
 
@@ -122,6 +130,16 @@ mypy
 ```
 
 The settings are in [`pyproject.toml`](pyproject.toml), and the same checks run on each pull request.
+
+### Translating
+
+After changing a text in `translations/en.json`, the other languages are filled in with:
+
+```sh
+LUMO_API_KEY=pst_... python scripts/translate.py
+```
+
+Only texts that a language does not have yet are translated, so corrections made by hand are kept. A text whose English changed has to be removed from the other files first, or everything redone with `--all`. Add a language by naming it, such as `python scripts/translate.py fi`. This uses the credit of the key: about 4,000 characters for each language.
 
 ### Testing
 

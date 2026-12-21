@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Collega Proton Lumo",
+        "description": "Crea una chiave in Lumo alla voce API > Chiavi API e incollala qui.",
+        "data": {
+          "api_key": "Chiave API",
+          "expires_in": "Scadenza chiave",
+          "expires": "Data di scadenza (facoltativa)"
+        },
+        "data_description": {
+          "expires_in": "Seleziona la durata della chiave che hai appena creato, oppure scegli \"Data personalizzata\" per inserire la data esatta qui sotto. Home Assistant ti avviserà 14 e 3 giorni prima della scadenza della chiave.",
+          "expires": "Usata solo quando \"Scadenza chiave\" è impostata su \"Data personalizzata\"."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Aggiorna la chiave API di Lumo",
+        "description": "L'API di Lumo ha rifiutato la chiave salvata. Inseriscine una nuova.",
+        "data": {
+          "api_key": "Chiave API",
+          "expires_in": "Scadenza chiave",
+          "expires": "Data di scadenza (facoltativa)"
+        },
+        "data_description": {
+          "expires_in": "Seleziona la durata della chiave che hai appena creato, oppure scegli \"Data personalizzata\" per inserire la data esatta qui sotto. Home Assistant ti avviserà 14 e 3 giorni prima della scadenza della chiave.",
+          "expires": "Usata solo quando \"Scadenza chiave\" è impostata su \"Data personalizzata\"."
+        }
+      },
+      "reconfigure": {
+        "title": "Modifica la chiave API di Lumo",
+        "description": "Sostituisci la chiave API prima che scada, oppure correggi la data di scadenza di quella attuale. Nulla cambia finché non invii, e la nuova chiave viene prima verificata con Lumo.",
+        "data": {
+          "api_key": "Nuova chiave API (facoltativa)",
+          "expires_in": "Scadenza chiave",
+          "expires": "Data di scadenza (facoltativa)"
+        },
+        "data_description": {
+          "api_key": "Crea la chiave in Lumo alla voce API > Chiavi API. Lascia vuoto per mantenere la chiave attuale e modificare solo la sua scadenza.",
+          "expires_in": "Seleziona la durata della chiave che hai appena creato, oppure scegli \"Data personalizzata\" per inserire la data esatta qui sotto. Home Assistant ti avviserà 14 e 3 giorni prima della scadenza della chiave.",
+          "expires": "Mostra la data di scadenza attualmente salvata. Puoi modificarla manualmente, selezionare una delle opzioni predefinite qui sopra oppure scegliere \"Non impostata\" per cancellarla e disattivare i promemoria. Vedrai le modifiche solo dopo l'invio."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "L'API di Lumo ha rifiutato questa chiave: {message}",
+      "cannot_connect": "Impossibile raggiungere l'API di Lumo.",
+      "rate_limited": "L'API di Lumo sta limitando questa chiave: {message}",
+      "api_error": "L'API di Lumo ha restituito un errore: {message}",
+      "expiry_in_past": "Questa data è già passata.",
+      "expiry_required": "Inserisci la data oppure scegli un'altra opzione qui sopra."
+    },
+    "abort": {
+      "already_configured": "Questa chiave API è già configurata.",
+      "reauth_successful": "La chiave API è stata aggiornata.",
+      "reconfigure_successful": "Le impostazioni della chiave API sono state aggiornate."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Modello",
+          "prompt": "Istruzioni",
+          "llm_hass_api": "Controlla Home Assistant",
+          "reasoning_effort": "Impegno di ragionamento",
+          "web_search": "Ricerca sul web",
+          "max_tokens": "Numero massimo di token per la risposta"
+        },
+        "data_description": {
+          "prompt": "Come deve comportarsi Lumo. Sono supportati i template.",
+          "llm_hass_api": "Le API di Home Assistant che Lumo può usare. Lascia vuoto per un agente di sola chat.",
+          "reasoning_effort": "Più ragionamento dà risposte migliori alle domande difficili, ma risposte più lente e costi più alti. Non tutti i modelli supportano tutti i livelli.",
+          "web_search": "Consenti a Lumo di cercare sul web mentre risponde.",
+          "max_tokens": "Lascia vuoto per usare il limite del modello. Il ragionamento del modello rientra nel limite, quindi un valore basso può non lasciare spazio alla risposta."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Nessuno",
+        "medium": "Medio",
+        "high": "Alto",
+        "max": "Massimo"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Non impostata - non ricordarmelo",
+        "date": "Data personalizzata",
+        "30": "30 giorni da oggi",
+        "90": "90 giorni da oggi",
+        "180": "180 giorni da oggi",
+        "365": "1 anno da oggi"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "L'allegato {name} supera il limite di dimensioni di {limit} MiB."
+    },
+    "attachment_unreadable": {
+      "message": "Impossibile leggere l'allegato {name}: {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo accetta solo allegati immagine, ricevuto {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo ha esaurito i token di risposta durante il ragionamento. Aumenta o azzera il numero massimo di token di risposta."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo ha restituito il ragionamento senza una risposta."
+    },
+    "empty_response": {
+      "message": "Lumo ha restituito una risposta vuota."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo ha inviato argomenti non validi per lo strumento {tool}."
+    },
+    "key_rejected": {
+      "message": "L'API di Lumo ha rifiutato la chiave: {message}. Inserisci una nuova chiave per continuare."
+    },
+    "api_error": {
+      "message": "Errore durante la comunicazione con l'API di Lumo: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo ha raggiunto il massimo di {limit} chiamate agli strumenti senza produrre una risposta finale."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "La chiave API di Lumo scade il {date}",
+      "description": "La chiave API di {name} scade il {date}. Dopo quella data, Lumo smetterà di rispondere.\n\nCrea una nuova chiave in Lumo alla voce API > Chiavi API, poi apri Impostazioni > Dispositivi e servizi > {name}, scegli Riconfigura dal menu e inserisci la nuova chiave con la sua data di scadenza."
+    },
+    "key_expiring_soon": {
+      "title": "La chiave API di Lumo scade il {date}",
+      "description": "La chiave API di {name} scade il {date}, tra pochi giorni. Dopo quella data, Lumo smetterà di rispondere.\n\nCrea una nuova chiave in Lumo alla voce API > Chiavi API, poi apri Impostazioni > Dispositivi e servizi > {name}, scegli Riconfigura dal menu e inserisci la nuova chiave con la sua data di scadenza."
+    },
+    "key_expired": {
+      "title": "La chiave API di Lumo è scaduta il {date}",
+      "description": "La chiave API di {name} è scaduta il {date}, quindi Lumo non può più rispondere.\n\nCrea una nuova chiave in Lumo alla voce API > Chiavi API, poi apri Impostazioni > Dispositivi e servizi > {name}, scegli Riconfigura dal menu e inserisci la nuova chiave con la sua data di scadenza.\n\nSe la chiave funziona ancora, correggi la sua data di scadenza nello stesso punto."
+    }
+  }
+}

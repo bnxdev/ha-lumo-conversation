@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Proton Lumo verbinden",
+        "description": "Erstelle einen Schlüssel in Lumo unter API > API keys und füge ihn hier ein.",
+        "data": {
+          "api_key": "API-Schlüssel",
+          "expires_in": "Schlüssel läuft ab",
+          "expires": "Ablaufdatum (optional)"
+        },
+        "data_description": {
+          "expires_in": "Wähle die Laufzeit für den gerade erstellten Schlüssel oder wähle \"Eigenes Datum\", um unten das genaue Datum einzugeben. Home Assistant warnt dich 14 und 3 Tage vor Ablauf des Schlüssels.",
+          "expires": "Wird nur verwendet, wenn für \"Schlüssel läuft ab\" die Option \"Eigenes Datum\" eingestellt ist."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Lumo-API-Schlüssel aktualisieren",
+        "description": "Die Lumo-API hat den gespeicherten Schlüssel abgelehnt. Gib einen neuen ein.",
+        "data": {
+          "api_key": "API-Schlüssel",
+          "expires_in": "Schlüssel läuft ab",
+          "expires": "Ablaufdatum (optional)"
+        },
+        "data_description": {
+          "expires_in": "Wähle die Laufzeit für den gerade erstellten Schlüssel oder wähle \"Eigenes Datum\", um unten das genaue Datum einzugeben. Home Assistant warnt dich 14 und 3 Tage vor Ablauf des Schlüssels.",
+          "expires": "Wird nur verwendet, wenn für \"Schlüssel läuft ab\" die Option \"Eigenes Datum\" eingestellt ist."
+        }
+      },
+      "reconfigure": {
+        "title": "Lumo-API-Schlüssel ändern",
+        "description": "Ersetze den API-Schlüssel vor seinem Ablauf oder korrigiere das Ablaufdatum des aktuellen Schlüssels. Es ändert sich nichts, bis du absendest, und ein neuer Schlüssel wird zuerst mit Lumo geprüft.",
+        "data": {
+          "api_key": "Neuer API-Schlüssel (optional)",
+          "expires_in": "Schlüssel läuft ab",
+          "expires": "Ablaufdatum (optional)"
+        },
+        "data_description": {
+          "api_key": "Erstelle ihn in Lumo unter API > API keys. Lass das Feld leer, um den aktuellen Schlüssel zu behalten und nur dessen Ablaufdatum zu ändern.",
+          "expires_in": "Wähle die Laufzeit für den gerade erstellten Schlüssel oder wähle \"Eigenes Datum\", um unten das genaue Datum einzugeben. Home Assistant warnt dich 14 und 3 Tage vor Ablauf des Schlüssels.",
+          "expires": "Zeigt das derzeit gespeicherte Ablaufdatum. Du kannst es manuell bearbeiten oder eine der Voreinstellungen oben auswählen oder \"Nicht gesetzt\" wählen, um es zu löschen und Erinnerungen zu deaktivieren. Die Änderungen werden erst nach dem Absenden übernommen."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Die Lumo-API hat diesen Schlüssel abgelehnt: {message}",
+      "cannot_connect": "Die Lumo-API war nicht erreichbar.",
+      "rate_limited": "Die Lumo-API begrenzt die Nutzung dieses Schlüssels: {message}",
+      "api_error": "Die Lumo-API hat einen Fehler zurückgegeben: {message}",
+      "expiry_in_past": "Dieses Datum liegt bereits in der Vergangenheit.",
+      "expiry_required": "Gib das Datum ein oder wähle oben eine andere Option."
+    },
+    "abort": {
+      "already_configured": "Dieser API-Schlüssel ist bereits eingerichtet.",
+      "reauth_successful": "Der API-Schlüssel wurde aktualisiert.",
+      "reconfigure_successful": "Die Einstellungen des API-Schlüssels wurden aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Modell",
+          "prompt": "Anweisungen",
+          "llm_hass_api": "Home Assistant steuern",
+          "reasoning_effort": "Denkaufwand",
+          "web_search": "Websuche",
+          "max_tokens": "Maximale Antwort-Tokens"
+        },
+        "data_description": {
+          "prompt": "Wie sich Lumo verhalten soll. Vorlagen werden unterstützt.",
+          "llm_hass_api": "Die Home-Assistant-APIs, die Lumo verwenden darf. Leer lassen für einen reinen Chat-Agenten.",
+          "reasoning_effort": "Mehr Denkaufwand liefert bessere Antworten auf schwierige Fragen, aber langsamere Antworten und höhere Kosten. Nicht jedes Modell unterstützt jede Stufe.",
+          "web_search": "Lumo bei der Beantwortung im Web suchen lassen.",
+          "max_tokens": "Leer lassen, um das Limit des Modells zu nutzen. Der Denkaufwand des Modells zählt zum Limit, daher kann ein niedriger Wert keinen Platz für die Antwort lassen."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Keiner",
+        "medium": "Mittel",
+        "high": "Hoch",
+        "max": "Maximal"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Nicht festgelegt – nicht erinnern",
+        "date": "Eigenes Datum",
+        "30": "30 Tage ab heute",
+        "90": "90 Tage ab heute",
+        "180": "180 Tage ab heute",
+        "365": "1 Jahr ab heute"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "Der Anhang {name} überschreitet das Größenlimit von {limit} MiB."
+    },
+    "attachment_unreadable": {
+      "message": "Anhang {name} konnte nicht gelesen werden: {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo akzeptiert nur Bildanhänge, erhalten wurde {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo sind beim Nachdenken die Antwort-Token ausgegangen. Erhöhe die maximale Anzahl der Antwort-Token oder setze sie zurück."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo hat Gedankengänge ohne Antwort zurückgegeben."
+    },
+    "empty_response": {
+      "message": "Lumo hat eine leere Antwort zurückgegeben."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo hat ungültige Argumente für das Tool {tool} gesendet."
+    },
+    "key_rejected": {
+      "message": "Die Lumo API hat den Schlüssel abgelehnt: {message}. Gib einen neuen Schlüssel ein, um fortzufahren."
+    },
+    "api_error": {
+      "message": "Fehler bei der Kommunikation mit der Lumo API: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo hat das Maximum von {limit} Tool-Aufrufen erreicht, ohne eine endgültige Antwort zu liefern."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "Der Lumo API-Schlüssel läuft am {date} ab",
+      "description": "Der API-Schlüssel von {name} läuft am {date} ab. Danach beantwortet Lumo keine Anfragen mehr.\n\nErstelle in Lumo unter API > API keys einen neuen Schlüssel, öffne dann Einstellungen > Geräte & Dienste > {name}, wähle im Menü Neu konfigurieren und gib den neuen Schlüssel samt Ablaufdatum ein."
+    },
+    "key_expiring_soon": {
+      "title": "Der Lumo API-Schlüssel läuft am {date} ab",
+      "description": "Der API-Schlüssel von {name} läuft am {date} ab, also in nur wenigen Tagen. Danach beantwortet Lumo keine Anfragen mehr.\n\nErstelle in Lumo unter API > API keys einen neuen Schlüssel, öffne dann Einstellungen > Geräte & Dienste > {name}, wähle im Menü Neu konfigurieren und gib den neuen Schlüssel samt Ablaufdatum ein."
+    },
+    "key_expired": {
+      "title": "Der Lumo API-Schlüssel ist am {date} abgelaufen",
+      "description": "Der API-Schlüssel von {name} ist am {date} abgelaufen, daher kann Lumo nicht mehr antworten.\n\nErstelle in Lumo unter API > API keys einen neuen Schlüssel, öffne dann Einstellungen > Geräte & Dienste > {name}, wähle im Menü Neu konfigurieren und gib den neuen Schlüssel samt Ablaufdatum ein.\n\nFalls der Schlüssel noch funktioniert, korrigiere sein Ablaufdatum an derselben Stelle."
+    }
+  }
+}

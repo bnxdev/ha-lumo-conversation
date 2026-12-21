@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Proton Lumoに接続",
+        "description": "LumoのAPI > APIキーからキーを作成し、ここに貼り付けてください。",
+        "data": {
+          "api_key": "APIキー",
+          "expires_in": "キーの有効期限",
+          "expires": "有効期限（任意）"
+        },
+        "data_description": {
+          "expires_in": "作成したキーの有効期間を選択するか、「カスタム日付」を選んで下の欄に正確な日付を入力してください。Home Assistantはキーの有効期限の14日前と3日前に通知します。",
+          "expires": "「キーの有効期限」を「カスタム日付」に設定した場合のみ使用します。"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Lumo APIキーを更新",
+        "description": "保存されたキーがLumo APIに拒否されました。新しいキーを入力してください。",
+        "data": {
+          "api_key": "APIキー",
+          "expires_in": "キーの有効期限",
+          "expires": "有効期限（任意）"
+        },
+        "data_description": {
+          "expires_in": "作成したキーの有効期間を選択するか、「カスタム日付」を選んで下の欄に正確な日付を入力してください。Home Assistantはキーの有効期限の14日前と3日前に通知します。",
+          "expires": "「キーの有効期限」を「カスタム日付」に設定した場合のみ使用します。"
+        }
+      },
+      "reconfigure": {
+        "title": "Lumo APIキーを変更",
+        "description": "有効期限が切れる前にAPIキーを差し替えるか、現在のキーの有効期限を修正します。送信するまで変更は反映されず、新しいキーは最初にLumoで確認されます。",
+        "data": {
+          "api_key": "新しいAPIキー（任意）",
+          "expires_in": "キーの有効期限",
+          "expires": "有効期限（任意）"
+        },
+        "data_description": {
+          "api_key": "LumoのAPI > APIキーから作成してください。空欄のままにすると現在のキーを維持し、有効期限のみを変更します。",
+          "expires_in": "作成したキーの有効期間を選択するか、「カスタム日付」を選んで下の欄に正確な日付を入力してください。Home Assistantはキーの有効期限の14日前と3日前に通知します。",
+          "expires": "現在保存されている有効期限を表示します。手動で編集するか、上のプリセットから選択するか、「未設定」を選んで期限をクリアしリマインダーを無効にできます。変更は送信後に反映されます。"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Lumo APIがこのキーを拒否しました: {message}",
+      "cannot_connect": "Lumo APIに接続できませんでした。",
+      "rate_limited": "Lumo APIがこのキーの利用を制限しています: {message}",
+      "api_error": "Lumo APIからエラーが返されました: {message}",
+      "expiry_in_past": "この日付はすでに過ぎています。",
+      "expiry_required": "日付を入力するか、上の別のオプションを選択してください。"
+    },
+    "abort": {
+      "already_configured": "このAPIキーはすでに設定されています。",
+      "reauth_successful": "APIキーを更新しました。",
+      "reconfigure_successful": "APIキーの設定を更新しました。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "モデル",
+          "prompt": "指示",
+          "llm_hass_api": "Home Assistantの操作",
+          "reasoning_effort": "推論の強さ",
+          "web_search": "Web検索",
+          "max_tokens": "応答トークンの上限"
+        },
+        "data_description": {
+          "prompt": "Lumoの動作方法。テンプレートに対応しています。",
+          "llm_hass_api": "Lumoが使用できるHome AssistantのAPI。チャット専用のエージェントにする場合は空欄にしてください。",
+          "reasoning_effort": "推論を強化すると難しい質問に的確に答えられますが、応答が遅くなりコストも上がります。すべてのモデルがすべてのレベルに対応しているわけではありません。",
+          "web_search": "回答中にLumoがWebを検索できるようにします。",
+          "max_tokens": "空欄にするとモデル独自の上限を使用します。モデルの推論も上限に含まれるため、値を低くしすぎると回答の分が残らないことがあります。"
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "なし",
+        "medium": "中",
+        "high": "高",
+        "max": "最大"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "設定しない - 通知しない",
+        "date": "日付を指定",
+        "30": "今日から30日後",
+        "90": "今日から90日後",
+        "180": "今日から180日後",
+        "365": "今日から1年後"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "添付ファイル {name} がサイズ上限の {limit} MiB を超えています。"
+    },
+    "attachment_unreadable": {
+      "message": "添付ファイル {name} を読み取れませんでした：{error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo は画像の添付ファイルのみ受け付けます（受信した形式：{mime_type}）。"
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo は推論中に応答トークンを使い切りました。最大応答トークンを増やすか、クリアしてください。"
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo は回答を返さずに推論のみを返しました。"
+    },
+    "empty_response": {
+      "message": "Lumo は空の応答を返しました。"
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo がツール {tool} に無効な引数を送信しました。"
+    },
+    "key_rejected": {
+      "message": "Lumo API がキーを拒否しました：{message}。続行するには新しいキーを入力してください。"
+    },
+    "api_error": {
+      "message": "Lumo API との通信中にエラーが発生しました：{message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo は最終的な回答を出さないまま、ツール呼び出しの上限 {limit} 回に達しました。"
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "Lumo API キーの有効期限は {date} です",
+      "description": "{name} の API キーは {date} に期限切れになります。それ以降、Lumo は応答しなくなります。\n\nLumo の API > API キー で新しいキーを作成し、設定 > デバイスとサービス > {name} を開いてメニューから「再設定」を選択し、新しいキーと有効期限を入力してください。"
+    },
+    "key_expiring_soon": {
+      "title": "Lumo API キーの有効期限は {date} です",
+      "description": "{name} の API キーは {date} に期限切れになります。期限まであと数日です。それ以降、Lumo は応答しなくなります。\n\nLumo の API > API キー で新しいキーを作成し、設定 > デバイスとサービス > {name} を開いてメニューから「再設定」を選択し、新しいキーと有効期限を入力してください。"
+    },
+    "key_expired": {
+      "title": "Lumo API キーは {date} に期限切れになりました",
+      "description": "{name} の API キーは {date} に期限切れになったため、Lumo は応答できなくなりました。\n\nLumo の API > API キー で新しいキーを作成し、設定 > デバイスとサービス > {name} を開いてメニューから「再設定」を選択し、新しいキーと有効期限を入力してください。\n\nキーがまだ動作する場合は、同じ場所で有効期限を修正してください。"
+    }
+  }
+}

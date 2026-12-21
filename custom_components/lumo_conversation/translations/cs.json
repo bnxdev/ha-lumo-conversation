@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Připojit Proton Lumo",
+        "description": "Vytvořte klíč v Lumo v sekci API > API keys a vložte ho sem.",
+        "data": {
+          "api_key": "Klíč API",
+          "expires_in": "Platnost klíče",
+          "expires": "Datum expirace (nepovinné)"
+        },
+        "data_description": {
+          "expires_in": "Vyberte dobu platnosti právě vytvořeného klíče, nebo zvolte „Vlastní datum“ a níže zadejte přesné datum. Home Assistant vás upozorní 14 a 3 dny před expirací klíče.",
+          "expires": "Použije se pouze tehdy, když je u možnosti „Platnost klíče“ nastaveno „Vlastní datum“."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Aktualizovat klíč API Lumo",
+        "description": "API Lumo odmítlo uložený klíč. Zadejte nový.",
+        "data": {
+          "api_key": "Klíč API",
+          "expires_in": "Platnost klíče",
+          "expires": "Datum expirace (nepovinné)"
+        },
+        "data_description": {
+          "expires_in": "Vyberte dobu platnosti právě vytvořeného klíče, nebo zvolte „Vlastní datum“ a níže zadejte přesné datum. Home Assistant vás upozorní 14 a 3 dny před expirací klíče.",
+          "expires": "Použije se pouze tehdy, když je u možnosti „Platnost klíče“ nastaveno „Vlastní datum“."
+        }
+      },
+      "reconfigure": {
+        "title": "Změnit klíč API Lumo",
+        "description": "Nahraďte klíč API před jeho expirací, nebo opravte datum expirace současného klíče. Dokud neodešlete formulář, nic se nezmění a nový klíč se nejprve ověří u Lumo.",
+        "data": {
+          "api_key": "Nový klíč API (nepovinné)",
+          "expires_in": "Platnost klíče",
+          "expires": "Datum expirace (nepovinné)"
+        },
+        "data_description": {
+          "api_key": "Vytvořte ho v Lumo v sekci API > API keys. Ponechte prázdné, pokud chcete zachovat stávající klíč a změnit jen jeho expiraci.",
+          "expires_in": "Vyberte dobu platnosti právě vytvořeného klíče, nebo zvolte „Vlastní datum“ a níže zadejte přesné datum. Home Assistant vás upozorní 14 a 3 dny před expirací klíče.",
+          "expires": "Zobrazuje aktuálně uložené datum expirace. Můžete ho upravit ručně, vybrat některou z předvoleb výše nebo zvolit „Nenastaveno“, čímž ho vymažete a vypnete připomínky. Změny uvidíte až po odeslání."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "API Lumo tento klíč odmítlo: {message}",
+      "cannot_connect": "Nepodařilo se připojit k API Lumo.",
+      "rate_limited": "API Lumo omezuje tento klíč: {message}",
+      "api_error": "API Lumo vrátilo chybu: {message}",
+      "expiry_in_past": "Toto datum už uplynulo.",
+      "expiry_required": "Zadejte datum nebo vyberte jinou možnost výše."
+    },
+    "abort": {
+      "already_configured": "Tento klíč API je už nastavený.",
+      "reauth_successful": "Klíč API byl aktualizován.",
+      "reconfigure_successful": "Nastavení klíče API bylo aktualizováno."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Model",
+          "prompt": "Pokyny",
+          "llm_hass_api": "Ovládat Home Assistant",
+          "reasoning_effort": "Míra uvažování",
+          "web_search": "Vyhledávání na webu",
+          "max_tokens": "Maximální počet tokenů odpovědi"
+        },
+        "data_description": {
+          "prompt": "Jak se má Lumo chovat. Šablony jsou podporovány.",
+          "llm_hass_api": "API Home Assistant, která může Lumo používat. Ponechte prázdné, pokud chcete agenta jen pro chat.",
+          "reasoning_effort": "Více uvažování dává lepší odpovědi na složité otázky, ale odpovědi jsou pomalejší a dražší. Ne každý model podporuje všechny úrovně.",
+          "web_search": "Umožnit Lumu vyhledávat na webu při odpovídání.",
+          "max_tokens": "Ponechte prázdné, aby se použil limit samotného modelu. Uvažování modelu se do limitu započítává, takže nízká hodnota může na odpověď nechat příliš málo místa."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Žádné",
+        "medium": "Střední",
+        "high": "Vysoká",
+        "max": "Maximální"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Nenastaveno – nepřipomínat",
+        "date": "Vlastní datum",
+        "30": "Za 30 dní",
+        "90": "Za 90 dní",
+        "180": "Za 180 dní",
+        "365": "Za 1 rok"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "Příloha {name} přesahuje limit velikosti {limit} MiB."
+    },
+    "attachment_unreadable": {
+      "message": "Nepodařilo se přečíst přílohu {name}: {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo přijímá pouze obrazové přílohy, obdrženo {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumovi došly tokeny odpovědi při odvozování. Zvyšte nebo vymažte maximální počet tokenů odpovědi."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo vrátilo odvozování bez odpovědi."
+    },
+    "empty_response": {
+      "message": "Lumo vrátilo prázdnou odpověď."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo odeslalo neplatné argumenty pro nástroj {tool}."
+    },
+    "key_rejected": {
+      "message": "API Lumo odmítlo klíč: {message}. Pro pokračování zadejte nový klíč."
+    },
+    "api_error": {
+      "message": "Chyba při komunikaci s API Lumo: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo dosáhlo maxima {limit} volání nástrojů, aniž by vytvořilo konečnou odpověď."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "Klíč API Lumo vyprší {date}",
+      "description": "Klíč API pro {name} vyprší {date}. Poté Lumo přestane odpovídat.\n\nVytvořte nový klíč v Lumu v sekci API > Klíče API, poté otevřete Nastavení > Zařízení a služby > {name}, v nabídce zvolte Překonfigurovat a zadejte nový klíč spolu s datem jeho vypršení."
+    },
+    "key_expiring_soon": {
+      "title": "Klíč API Lumo vyprší {date}",
+      "description": "Klíč API pro {name} vyprší {date}, tedy už za několik dní. Poté Lumo přestane odpovídat.\n\nVytvořte nový klíč v Lumu v sekci API > Klíče API, poté otevřete Nastavení > Zařízení a služby > {name}, v nabídce zvolte Překonfigurovat a zadejte nový klíč spolu s datem jeho vypršení."
+    },
+    "key_expired": {
+      "title": "Klíč API Lumo vypršel {date}",
+      "description": "Klíč API pro {name} vypršel {date}, takže Lumo už nemůže odpovídat.\n\nVytvořte nový klíč v Lumu v sekci API > Klíče API, poté otevřete Nastavení > Zařízení a služby > {name}, v nabídce zvolte Překonfigurovat a zadejte nový klíč spolu s datem jeho vypršení.\n\nPokud klíč stále funguje, opravte v témže místě datum jeho vypršení."
+    }
+  }
+}

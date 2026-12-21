@@ -1,0 +1,146 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connecter Proton Lumo",
+        "description": "Créez une clé dans Lumo sous API > Clés API et collez-la ici.",
+        "data": {
+          "api_key": "Clé API",
+          "expires_in": "Expiration de la clé",
+          "expires": "Date d'expiration (facultatif)"
+        },
+        "data_description": {
+          "expires_in": "Sélectionnez la durée de vie de la clé que vous venez de créer, ou choisissez « Date personnalisée » pour saisir la date exacte ci-dessous. Home Assistant vous avertira 14 et 3 jours avant l'expiration de la clé.",
+          "expires": "Utilisé uniquement lorsque « Expiration de la clé » est réglé sur « Date personnalisée »."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Mettre à jour la clé API Lumo",
+        "description": "L'API Lumo a rejeté la clé enregistrée. Saisissez-en une nouvelle.",
+        "data": {
+          "api_key": "Clé API",
+          "expires_in": "Expiration de la clé",
+          "expires": "Date d'expiration (facultatif)"
+        },
+        "data_description": {
+          "expires_in": "Sélectionnez la durée de vie de la clé que vous venez de créer, ou choisissez « Date personnalisée » pour saisir la date exacte ci-dessous. Home Assistant vous avertira 14 et 3 jours avant l'expiration de la clé.",
+          "expires": "Utilisé uniquement lorsque « Expiration de la clé » est réglé sur « Date personnalisée »."
+        }
+      },
+      "reconfigure": {
+        "title": "Modifier la clé API Lumo",
+        "description": "Remplacez la clé API avant son expiration, ou corrigez la date d'expiration de la clé actuelle. Rien ne change tant que vous n'avez pas validé, et une nouvelle clé est d'abord vérifiée auprès de Lumo.",
+        "data": {
+          "api_key": "Nouvelle clé API (facultatif)",
+          "expires_in": "Expiration de la clé",
+          "expires": "Date d'expiration (facultatif)"
+        },
+        "data_description": {
+          "api_key": "Créez-la dans Lumo sous API > Clés API. Laissez vide pour conserver la clé actuelle et modifier uniquement sa date d'expiration.",
+          "expires_in": "Sélectionnez la durée de vie de la clé que vous venez de créer, ou choisissez « Date personnalisée » pour saisir la date exacte ci-dessous. Home Assistant vous avertira 14 et 3 jours avant l'expiration de la clé.",
+          "expires": "Affiche la date d'expiration actuellement enregistrée. Vous pouvez la modifier manuellement, sélectionner l'une des options prédéfinies ci-dessus, ou choisir « Non définie » pour l'effacer et désactiver les rappels. Les modifications ne seront visibles qu'après validation."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "L'API Lumo a rejeté cette clé : {message}",
+      "cannot_connect": "Impossible de joindre l'API Lumo.",
+      "rate_limited": "L'API Lumo limite cette clé : {message}",
+      "api_error": "L'API Lumo a renvoyé une erreur : {message}",
+      "expiry_in_past": "Cette date est déjà passée.",
+      "expiry_required": "Saisissez la date, ou choisissez une autre option ci-dessus."
+    },
+    "abort": {
+      "already_configured": "Cette clé API est déjà configurée.",
+      "reauth_successful": "La clé API a été mise à jour.",
+      "reconfigure_successful": "Les paramètres de la clé API ont été mis à jour."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "chat_model": "Modèle",
+          "prompt": "Instructions",
+          "llm_hass_api": "Piloter Home Assistant",
+          "reasoning_effort": "Effort de raisonnement",
+          "web_search": "Recherche web",
+          "max_tokens": "Nombre maximal de jetons de réponse"
+        },
+        "data_description": {
+          "prompt": "Comportement attendu de Lumo. Les modèles sont pris en charge.",
+          "llm_hass_api": "API Home Assistant que Lumo peut utiliser. Laissez vide pour un agent de conversation uniquement.",
+          "reasoning_effort": "Un raisonnement plus poussé donne de meilleures réponses aux questions difficiles, mais des réponses plus lentes et un coût plus élevé. Tous les modèles ne prennent pas en charge tous les niveaux.",
+          "web_search": "Autoriser Lumo à effectuer une recherche web pour répondre.",
+          "max_tokens": "Laissez vide pour utiliser la limite propre au modèle. Le raisonnement du modèle compte dans la limite, donc une valeur faible peut ne laisser aucune place à la réponse."
+        }
+      }
+    }
+  },
+  "selector": {
+    "reasoning_effort": {
+      "options": {
+        "none": "Aucun",
+        "medium": "Moyen",
+        "high": "Élevé",
+        "max": "Maximal"
+      }
+    },
+    "expires_in": {
+      "options": {
+        "none": "Non définie - ne pas me rappeler",
+        "date": "Date personnalisée",
+        "30": "Dans 30 jours",
+        "90": "Dans 90 jours",
+        "180": "Dans 180 jours",
+        "365": "Dans 1 an"
+      }
+    }
+  },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "La pièce jointe {name} dépasse la limite de taille de {limit} Mio."
+    },
+    "attachment_unreadable": {
+      "message": "Impossible de lire la pièce jointe {name} : {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo n'accepte que les pièces jointes de type image, type reçu : {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo a épuisé ses jetons de réponse pendant le raisonnement. Augmentez ou effacez le nombre maximal de jetons de réponse."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo a renvoyé un raisonnement sans réponse."
+    },
+    "empty_response": {
+      "message": "Lumo a renvoyé une réponse vide."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo a envoyé des arguments non valides pour l'outil {tool}."
+    },
+    "key_rejected": {
+      "message": "L'API Lumo a rejeté la clé : {message}. Saisissez une nouvelle clé pour continuer."
+    },
+    "api_error": {
+      "message": "Erreur lors de la communication avec l'API Lumo : {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo a atteint le maximum de {limit} appels d'outils sans produire de réponse finale."
+    }
+  },
+  "issues": {
+    "key_expiring": {
+      "title": "La clé API Lumo expire le {date}",
+      "description": "La clé API de {name} expire le {date}. Après cette date, Lumo cessera de répondre.\n\nCréez une nouvelle clé dans Lumo sous API > Clés API, puis ouvrez Paramètres > Appareils et services > {name}, choisissez Reconfigurer dans le menu et saisissez la nouvelle clé avec sa date d'expiration."
+    },
+    "key_expiring_soon": {
+      "title": "La clé API Lumo expire le {date}",
+      "description": "La clé API de {name} expire le {date}, dans seulement quelques jours. Après cette date, Lumo cessera de répondre.\n\nCréez une nouvelle clé dans Lumo sous API > Clés API, puis ouvrez Paramètres > Appareils et services > {name}, choisissez Reconfigurer dans le menu et saisissez la nouvelle clé avec sa date d'expiration."
+    },
+    "key_expired": {
+      "title": "La clé API Lumo a expiré le {date}",
+      "description": "La clé API de {name} a expiré le {date}, Lumo ne peut donc plus répondre.\n\nCréez une nouvelle clé dans Lumo sous API > Clés API, puis ouvrez Paramètres > Appareils et services > {name}, choisissez Reconfigurer dans le menu et saisissez la nouvelle clé avec sa date d'expiration.\n\nSi la clé fonctionne encore, corrigez sa date d'expiration au même endroit."
+    }
+  }
+}
