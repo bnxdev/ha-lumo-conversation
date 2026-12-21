@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Errors now show the reason the Lumo API gives. Only a rejected key (HTTP 401) will ask for a new key.
+- Retry on transient failures (HTTP 429, 502, 503 or 504)
 
 ## 1.2.0 - 2026-12-19
 

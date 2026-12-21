@@ -7,6 +7,7 @@ Home Assistant, which keeps it easy to test on its own.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncGenerator
 import json
 import time
@@ -14,7 +15,7 @@ from typing import Any
 
 import aiohttp
 
-from .const import BASE_URL
+from .const import BASE_URL, LOGGER
 
 CONNECT_TIMEOUT = 10
 # Shorter timeout when fetching the model list for the options UI.
@@ -23,6 +24,14 @@ OPTIONS_MODELS_TIMEOUT = 4
 MODELS_CACHE_TTL = 15 * 60
 # Longest silence tolerated between two chunks of a response.
 READ_TIMEOUT = 120
+
+# A chat request that fails before any of the answer arrived is sent once
+# more after a short pause, when the failure is likely to be momentary: the
+# connection failed, or the server answered with one of these statuses.
+# Timeouts are not retried, they have already taken long enough.
+STREAM_ATTEMPTS = 2
+RETRY_DELAY = 1.0
+RETRY_STATUSES = frozenset({429, 502, 503, 504})
 
 # Bounds on response reading to protect against misbehaving servers.
 MAX_ERROR_BODY_BYTES = 64 * 1024
@@ -38,6 +47,10 @@ class LumoError(Exception):
 
 class LumoConnectionError(LumoError):
     """The API could not be reached."""
+
+
+class LumoTimeoutError(LumoConnectionError):
+    """The API did not connect or answer in time."""
 
 
 class LumoAuthError(LumoError):
@@ -72,6 +85,15 @@ def _error_message(body: str, status: int | None) -> str:
         if isinstance(data.get("message"), str):
             return data["message"]
     return body.strip()[:200] or (f"HTTP {status}" if status else "Unknown error")
+
+
+def _is_momentary(err: LumoError) -> bool:
+    """Tell whether sending the same request again may well succeed."""
+    if isinstance(err, LumoTimeoutError):
+        return False
+    if isinstance(err, LumoConnectionError):
+        return True
+    return isinstance(err, LumoApiError) and err.status in RETRY_STATUSES
 
 
 def _error_from_body(body: str, status: int | None) -> LumoError:
@@ -192,7 +214,33 @@ class LumoClient:
         Only OpenAI style chunks (objects with ``choices`` or ``usage``) are
         yielded. Lumo specific events, such as the progress of server-side
         tools, are skipped.
+
+        A request that fails for a momentary reason is sent again, but only
+        as long as no chunk was yielded: after that the caller has part of
+        the answer, and a second request would repeat it.
         """
+        for attempt in range(1, STREAM_ATTEMPTS + 1):
+            started = False
+            try:
+                async for chunk in self._async_stream_chat_once(payload):
+                    started = True
+                    yield chunk
+            except LumoError as err:
+                if started or attempt == STREAM_ATTEMPTS or not _is_momentary(err):
+                    raise
+                LOGGER.debug(
+                    "Lumo API request failed (%s), trying again in %s s",
+                    err,
+                    RETRY_DELAY,
+                )
+                await asyncio.sleep(RETRY_DELAY)
+            else:
+                return
+
+    async def _async_stream_chat_once(
+        self, payload: dict[str, Any]
+    ) -> AsyncGenerator[dict[str, Any]]:
+        """Send a chat completion request once and yield the streamed chunks."""
         try:
             async with self._session.post(
                 f"{self._base_url}/chat/completions",
@@ -218,7 +266,9 @@ class LumoClient:
                         raise _error_from_body(data, None)
                     if "choices" in chunk or "usage" in chunk:
                         yield chunk
-        except (aiohttp.ClientError, TimeoutError) as err:
+        except TimeoutError as err:
+            raise LumoTimeoutError(str(err) or type(err).__name__) from err
+        except aiohttp.ClientError as err:
             raise LumoConnectionError(str(err) or type(err).__name__) from err
 
 
