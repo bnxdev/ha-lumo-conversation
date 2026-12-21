@@ -6,7 +6,11 @@ from collections.abc import Mapping
 from datetime import date, timedelta
 from typing import Any
 
-import voluptuous as vol
+try:
+    # Home Assistant 2026.x builds its forms with probatio.
+    import probatio as vol
+except ImportError:  # Older releases ship voluptuous instead.
+    import voluptuous as vol  # type: ignore[no-redef, unused-ignore]
 
 from homeassistant.config_entries import (
     ConfigEntry,
@@ -62,7 +66,6 @@ from .const import (
     LOGGER,
     REASONING_EFFORTS,
 )
-
 
 
 def _key_schema(key_required: bool = True) -> vol.Schema:
@@ -237,9 +240,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
             resolved = _resolve_expiry(user_input)
             errors = _expiry_errors(resolved)
             if new_key and not errors:
-                errors = await _async_validate_key(
-                    self.hass, new_key, placeholders
-                )
+                errors = await _async_validate_key(self.hass, new_key, placeholders)
             if not errors:
                 return self.async_update_reload_and_abort(
                     entry,
@@ -289,7 +290,9 @@ class LumoOptionsFlow(OptionsFlowWithReload):
         options = self.config_entry.options
         schema = vol.Schema(
             {
-                vol.Required(CONF_CHAT_MODEL, default=DEFAULT_CHAT_MODEL): SelectSelector(
+                vol.Required(
+                    CONF_CHAT_MODEL, default=DEFAULT_CHAT_MODEL
+                ): SelectSelector(
                     SelectSelectorConfig(
                         options=await self._async_model_options(
                             options.get(CONF_CHAT_MODEL)

@@ -86,7 +86,7 @@ def async_update_expiry_issue(hass: HomeAssistant, entry: LumoConfigEntry) -> No
 
     for issue in EXPIRY_ISSUES:
         issue_id = f"{issue}_{entry.entry_id}"
-        if issue != active:
+        if issue != active or expires is None:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
             continue
         ir.async_create_issue(

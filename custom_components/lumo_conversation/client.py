@@ -74,16 +74,18 @@ def _error_message(body: str, status: int | None) -> str:
         data = None
     if isinstance(data, dict):
         # Proton style: {"Code": 0, "Error": "...", "Details": {}}
-        if isinstance(data.get("Error"), str):
-            return data["Error"]
+        proton_error = data.get("Error")
+        if isinstance(proton_error, str):
+            return proton_error
         # OpenAI style: {"error": {"message": "..."}}
         error = data.get("error")
-        if isinstance(error, dict) and isinstance(error.get("message"), str):
-            return error["message"]
+        if isinstance(error, dict):
+            error = error.get("message")
         if isinstance(error, str):
             return error
-        if isinstance(data.get("message"), str):
-            return data["message"]
+        message = data.get("message")
+        if isinstance(message, str):
+            return message
     return body.strip()[:200] or (f"HTTP {status}" if status else "Unknown error")
 
 

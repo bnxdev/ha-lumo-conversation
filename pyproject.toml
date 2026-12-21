@@ -1,3 +1,45 @@
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+[tool.ruff]
+# The oldest Python that a supported Home Assistant release runs on.
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle
+    "W",
+    "F",     # pyflakes
+    "I",     # import order
+    "UP",    # newer syntax
+    "B",     # likely bugs
+    "SIM",   # simplifications
+    "C4",    # comprehensions
+    "PIE",
+    "RET",   # return statements
+    "ASYNC", # blocking calls in async code
+    "LOG",   # logging
+    "G",     # logging format
+    "PT",    # pytest style
+    "D",     # docstrings
+    "RUF",
+]
+ignore = [
+    "E501", # line length is left to the formatter
+    "D203", # conflicts with D211
+    "D213", # conflicts with D212
+    "PT012", # reading a stream to its error takes a loop inside pytest.raises
+    "ASYNC109", # timeouts are handed on to aiohttp, which applies them
+]
+
+[tool.ruff.lint.isort]
+# The import order of Home Assistant itself.
+force-sort-within-sections = true
+combine-as-imports = true
+known-first-party = ["custom_components", "homeassistant"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["custom_components"]
+strict = true

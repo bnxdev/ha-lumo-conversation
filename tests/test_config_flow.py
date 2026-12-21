@@ -6,13 +6,6 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-
-from homeassistant.config_entries import SOURCE_USER
-from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
-from homeassistant.core import HomeAssistant
-from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.helpers import device_registry as dr
-from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumo_conversation.client import (
@@ -28,6 +21,12 @@ from custom_components.lumo_conversation.const import (
     CONF_MAX_TOKENS,
     DOMAIN,
 )
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
+from homeassistant.util import dt as dt_util
 
 VALIDATE = "custom_components.lumo_conversation.client.LumoClient.async_validate_key"
 LIST_MODELS = "custom_components.lumo_conversation.client.LumoClient.async_list_models"
@@ -40,8 +39,11 @@ async def test_user_flow(hass: HomeAssistant) -> None:
     )
     assert result["type"] is FlowResultType.FORM
 
-    with patch(VALIDATE), patch(
-        "custom_components.lumo_conversation.async_setup_entry", return_value=True
+    with (
+        patch(VALIDATE),
+        patch(
+            "custom_components.lumo_conversation.async_setup_entry", return_value=True
+        ),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_API_KEY: " key "}
@@ -129,7 +131,9 @@ async def test_options_flow(hass: HomeAssistant, config_entry) -> None:
     assert devices[0].model == "apertus-15"
 
 
-async def test_options_flow_without_model_list(hass: HomeAssistant, config_entry) -> None:
+async def test_options_flow_without_model_list(
+    hass: HomeAssistant, config_entry
+) -> None:
     """The form still opens when the model list cannot be fetched."""
     with patch(LIST_MODELS, side_effect=LumoConnectionError("down")) as mock_list:
         result = await hass.config_entries.options.async_init(config_entry.entry_id)
@@ -190,11 +194,15 @@ async def test_user_flow_with_expiry(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    with patch(VALIDATE), patch(
-        "custom_components.lumo_conversation.async_setup_entry", return_value=True
+    with (
+        patch(VALIDATE),
+        patch(
+            "custom_components.lumo_conversation.async_setup_entry", return_value=True
+        ),
     ):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_API_KEY: "key", CONF_EXPIRES_IN: "date", CONF_EXPIRES: _day(90)},
+            result["flow_id"],
+            {CONF_API_KEY: "key", CONF_EXPIRES_IN: "date", CONF_EXPIRES: _day(90)},
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_API_KEY: "key", CONF_EXPIRES: _day(90)}
@@ -207,7 +215,8 @@ async def test_user_flow_expiry_in_past(hass: HomeAssistant) -> None:
     )
     with patch(VALIDATE) as validate:
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_API_KEY: "key", CONF_EXPIRES_IN: "date", CONF_EXPIRES: _day(-1)},
+            result["flow_id"],
+            {CONF_API_KEY: "key", CONF_EXPIRES_IN: "date", CONF_EXPIRES: _day(-1)},
         )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {CONF_EXPIRES: "expiry_in_past"}
@@ -242,7 +251,8 @@ async def test_reconfigure_new_key(
 
     with patch(VALIDATE):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {
+            result["flow_id"],
+            {
                 CONF_API_KEY: " new-key ",
                 CONF_EXPIRES_IN: "date",
                 CONF_EXPIRES: _day(365),
@@ -307,8 +317,11 @@ async def test_quick_expiry_on_setup(hass: HomeAssistant) -> None:
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
-    with patch(VALIDATE), patch(
-        "custom_components.lumo_conversation.async_setup_entry", return_value=True
+    with (
+        patch(VALIDATE),
+        patch(
+            "custom_components.lumo_conversation.async_setup_entry", return_value=True
+        ),
     ):
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_API_KEY: "key", CONF_EXPIRES_IN: "90"}
@@ -348,9 +361,7 @@ async def test_reconfigure_duplicate_key_aborts(
     validate.assert_not_called()
 
 
-async def test_reconfigure_same_key_allowed(
-    hass: HomeAssistant, config_entry
-) -> None:
+async def test_reconfigure_same_key_allowed(hass: HomeAssistant, config_entry) -> None:
     """Re-entering the entry's own key does not abort as a duplicate."""
     result = await config_entry.start_reconfigure_flow(hass)
     with patch(VALIDATE) as validate:
@@ -364,9 +375,7 @@ async def test_reconfigure_same_key_allowed(
     validate.assert_called_once()
 
 
-async def test_reauth_duplicate_key_aborts(
-    hass: HomeAssistant, config_entry
-) -> None:
+async def test_reauth_duplicate_key_aborts(hass: HomeAssistant, config_entry) -> None:
     """Reauth aborts without calling the API if another entry uses the key."""
     other = MockConfigEntry(
         domain=DOMAIN,
@@ -386,9 +395,7 @@ async def test_reauth_duplicate_key_aborts(
     validate.assert_not_called()
 
 
-async def test_reauth_same_key_allowed(
-    hass: HomeAssistant, config_entry
-) -> None:
+async def test_reauth_same_key_allowed(hass: HomeAssistant, config_entry) -> None:
     """Re-entering the entry's own key during reauth does not abort as a duplicate."""
     result = await config_entry.start_reauth_flow(hass)
     with patch(VALIDATE) as validate:

@@ -31,12 +31,13 @@ from .const import (
     MAX_TOOL_ITERATIONS,
 )
 
-
 try:
     # Home Assistant 2026.x describes tool parameters with probatio.
     from probatio import to_openapi as _schema_to_openapi
 except ImportError:  # Older releases ship voluptuous-openapi instead.
-    from voluptuous_openapi import convert as _schema_to_openapi
+    from voluptuous_openapi import (  # type: ignore[import-not-found, no-redef, unused-ignore]
+        convert as _schema_to_openapi,
+    )
 
 MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024
 
@@ -59,9 +60,7 @@ def _error(key: str, **placeholders: str) -> HomeAssistantError:
     )
 
 
-def _format_tool(
-    tool: llm.Tool, custom_serializer: Any | None
-) -> dict[str, Any]:
+def _format_tool(tool: llm.Tool, custom_serializer: Any | None) -> dict[str, Any]:
     """Describe a Home Assistant tool in the OpenAI function format."""
     function: dict[str, Any] = {
         "name": tool.name,
@@ -87,9 +86,7 @@ def _encode_attachment(path: Path, mime_type: str) -> dict[str, Any]:
         with path.open("rb") as file:
             raw = file.read(MAX_ATTACHMENT_BYTES + 1)
     except OSError as err:
-        raise _error(
-            "attachment_unreadable", name=path.name, error=str(err)
-        ) from err
+        raise _error("attachment_unreadable", name=path.name, error=str(err)) from err
     if len(raw) > MAX_ATTACHMENT_BYTES:
         raise size_error
     data = base64.b64encode(raw).decode()
@@ -142,9 +139,7 @@ async def _convert_content(
         parts: list[dict[str, Any]] = [{"type": "text", "text": content.content}]
         for attachment in attachments:
             if not attachment.mime_type.startswith("image/"):
-                raise _error(
-                    "attachment_not_image", mime_type=attachment.mime_type
-                )
+                raise _error("attachment_not_image", mime_type=attachment.mime_type)
             parts.append(
                 await hass.async_add_executor_job(
                     _encode_attachment, attachment.path, attachment.mime_type
@@ -226,9 +221,7 @@ async def _transform_stream(
             call = slots.get(index) if index is not None else None
             if call is None and index is None and part.get("id"):
                 # No index: a known id continues that call.
-                call = next(
-                    (c for c in tool_calls if c["id"] == part["id"]), None
-                )
+                call = next((c for c in tool_calls if c["id"] == part["id"]), None)
             if call is None and index is None and not part.get("id") and tool_calls:
                 # Neither index nor id: a continuation of the latest call.
                 call = tool_calls[-1]

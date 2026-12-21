@@ -1,7 +1,13 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="custom_components/lumo_conversation/brand/dark_logo@2x.png">
-  <img src="custom_components/lumo_conversation/brand/logo@2x.png" alt="Lumo AI" height="128">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="custom_components/lumo_conversation/brand/dark_logo@2x.png">
+    <img src="custom_components/lumo_conversation/brand/logo@2x.png" alt="Lumo Conversation for Home Assistant" height="128">
+  </picture>
+</p>
+
+<p align="center">
+  <img src="assets/example.jpg" alt="An Assist conversation answered by Lumo" width="420">
+</p>
 
 # Proton Lumo Conversation for Home Assistant
 
@@ -105,6 +111,17 @@ This is an example from my setup and only intended as a guide - your setup will 
 pip install -r requirements_test.txt
 pytest
 ```
+
+### Linting
+
+```sh
+pip install -r requirements_lint.txt
+ruff check .
+ruff format .
+mypy
+```
+
+The settings are in [`pyproject.toml`](pyproject.toml), and the same checks run on each pull request.
 
 ### Testing
 

@@ -1,0 +1,5 @@
+-r requirements_test.txt
+# Pinned, so that a new release cannot fail the checks on its own. Dependabot
+# proposes the updates.
+ruff==0.17.8
+mypy==2.5.0

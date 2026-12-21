@@ -9,15 +9,14 @@ from unittest.mock import patch
 
 import pytest
 
+from custom_components.lumo_conversation import conversation as conv_mod
+from custom_components.lumo_conversation.client import LumoApiError, LumoAuthError
+from custom_components.lumo_conversation.const import DOMAIN, MAX_TOOL_ITERATIONS
 from homeassistant.components import conversation
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import chat_session, intent
-
-from custom_components.lumo_conversation import conversation as conv_mod
-from custom_components.lumo_conversation.client import LumoApiError, LumoAuthError
-from custom_components.lumo_conversation.const import DOMAIN, MAX_TOOL_ITERATIONS
 
 from .conftest import text_chunk
 
@@ -27,7 +26,11 @@ AGENT = "conversation.proton_lumo_conversation"
 async def test_text_reply(hass: HomeAssistant, config_entry, fake_stream) -> None:
     """A streamed text answer becomes the spoken reply."""
     fake_stream.responses = [
-        [text_chunk("Hello"), text_chunk(" there", "stop"), {"usage": {"prompt_tokens": 5, "completion_tokens": 2}}]
+        [
+            text_chunk("Hello"),
+            text_chunk(" there", "stop"),
+            {"usage": {"prompt_tokens": 5, "completion_tokens": 2}},
+        ]
     ]
 
     result = await conversation.async_converse(
@@ -63,7 +66,10 @@ async def test_tool_call_round_trip(
                                 {
                                     "index": 0,
                                     "id": "call_1",
-                                    "function": {"name": "HassTurnOn", "arguments": '{"na'},
+                                    "function": {
+                                        "name": "HassTurnOn",
+                                        "arguments": '{"na',
+                                    },
                                 }
                             ]
                         }
@@ -112,8 +118,20 @@ async def test_whole_tool_calls_without_index(
                     {
                         "delta": {
                             "tool_calls": [
-                                {"id": "a", "function": {"name": "HassTurnOn", "arguments": '{"name": "one"}'}},
-                                {"id": "b", "function": {"name": "HassTurnOff", "arguments": {"name": "two"}}},
+                                {
+                                    "id": "a",
+                                    "function": {
+                                        "name": "HassTurnOn",
+                                        "arguments": '{"name": "one"}',
+                                    },
+                                },
+                                {
+                                    "id": "b",
+                                    "function": {
+                                        "name": "HassTurnOff",
+                                        "arguments": {"name": "two"},
+                                    },
+                                },
                             ]
                         }
                     }
@@ -136,7 +154,9 @@ async def test_history_is_kept(hass: HomeAssistant, config_entry, fake_stream) -
     """A follow-up in the same conversation carries the earlier turns."""
     fake_stream.responses = [[text_chunk("One", "stop")], [text_chunk("Two", "stop")]]
 
-    first = await conversation.async_converse(hass, "a", None, Context(), agent_id=AGENT)
+    first = await conversation.async_converse(
+        hass, "a", None, Context(), agent_id=AGENT
+    )
     await conversation.async_converse(
         hass, "b", first.conversation_id, Context(), agent_id=AGENT
     )
@@ -340,7 +360,7 @@ async def test_missing_image_attachment_raises_ha_error(
     missing_path = tmp_path / "missing.png"
 
     with pytest.raises(
-        HomeAssistantError, match="Could not read attachment missing.png"
+        HomeAssistantError, match=r"Could not read attachment missing\.png"
     ) as exc_info:
         conv_mod._encode_attachment(missing_path, "image/png")
 
@@ -403,8 +423,9 @@ async def test_max_tool_iterations_exhausted(
 
     assert len(fake_stream.payloads) == MAX_TOOL_ITERATIONS
     assert result.response.response_type == intent.IntentResponseType.ERROR
-    assert f"maximum of {MAX_TOOL_ITERATIONS} tool calls" in (
-        result.response.speech["plain"]["speech"]
+    assert (
+        f"maximum of {MAX_TOOL_ITERATIONS} tool calls"
+        in (result.response.speech["plain"]["speech"])
     )
 
 
@@ -412,7 +433,16 @@ async def test_max_tool_iterations_exhausted(
     "chunks",
     [
         [],
-        [{"choices": [{"delta": {"role": "assistant", "content": ""}, "finish_reason": "stop"}]}],
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {"role": "assistant", "content": ""},
+                        "finish_reason": "stop",
+                    }
+                ]
+            }
+        ],
     ],
 )
 async def test_empty_stream_returns_error(

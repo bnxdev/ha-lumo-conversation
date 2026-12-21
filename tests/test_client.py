@@ -26,6 +26,7 @@ def no_retry_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     """Do not wait before a request is sent again."""
     monkeypatch.setattr(client_mod, "RETRY_DELAY", 0)
 
+
 SSE_BODY = (
     b'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n'
     b"event: chat.tool_call\n"
@@ -76,9 +77,23 @@ async def test_stream_parsing() -> None:
 @pytest.mark.parametrize(
     ("status", "body", "exc", "message"),
     [
-        (401, {"Code": 0, "Error": "Invalid or expired API key", "Details": {}}, LumoAuthError, "Invalid or expired API key"),
+        (
+            401,
+            {"Code": 0, "Error": "Invalid or expired API key", "Details": {}},
+            LumoAuthError,
+            "Invalid or expired API key",
+        ),
         # Only 401 means the key: anything else keeps the reason the API gave.
-        (403, {"Code": 0, "Error": "Your plan does not include API access", "Details": {}}, LumoApiError, "does not include API access"),
+        (
+            403,
+            {
+                "Code": 0,
+                "Error": "Your plan does not include API access",
+                "Details": {},
+            },
+            LumoApiError,
+            "does not include API access",
+        ),
         (429, {"error": {"message": "slow down"}}, LumoApiError, "slow down"),
     ],
 )
@@ -106,9 +121,21 @@ async def test_list_models() -> None:
         return web.json_response(
             {
                 "data": [
-                    {"id": "lumo-lite", "archived": False, "capabilities": {"completion_chat": True}},
-                    {"id": "old", "archived": True, "capabilities": {"completion_chat": True}},
-                    {"id": "embed", "archived": False, "capabilities": {"completion_chat": False}},
+                    {
+                        "id": "lumo-lite",
+                        "archived": False,
+                        "capabilities": {"completion_chat": True},
+                    },
+                    {
+                        "id": "old",
+                        "archived": True,
+                        "capabilities": {"completion_chat": True},
+                    },
+                    {
+                        "id": "embed",
+                        "archived": False,
+                        "capabilities": {"completion_chat": False},
+                    },
                 ]
             }
         )
@@ -127,12 +154,16 @@ async def test_validate_key_uses_models_endpoint() -> None:
     requests = []
 
     async def handler(request: web.Request) -> web.Response:
-        requests.append((request.method, request.path, request.headers["Authorization"]))
+        requests.append(
+            (request.method, request.path, request.headers["Authorization"])
+        )
         return web.json_response({"data": []})
 
     server = await _serve(handler)
     async with aiohttp.ClientSession() as session:
-        await LumoClient(session, "pst_k", str(server.make_url("/v1"))).async_validate_key()
+        await LumoClient(
+            session, "pst_k", str(server.make_url("/v1"))
+        ).async_validate_key()
     await server.close()
 
     assert requests == [("GET", "/v1/models", "Bearer pst_k")]
@@ -152,7 +183,9 @@ async def test_validate_key_refuses_unprefixed_key() -> None:
     server = await _serve(handler)
     async with aiohttp.ClientSession() as session:
         with pytest.raises(LumoAuthError):
-            await LumoClient(session, "k", str(server.make_url("/v1"))).async_validate_key()
+            await LumoClient(
+                session, "k", str(server.make_url("/v1"))
+            ).async_validate_key()
     await server.close()
 
     assert requests == []
@@ -179,7 +212,7 @@ async def test_mid_stream_sse_error(sse_error, expected_msg) -> None:
     async with aiohttp.ClientSession() as session:
         client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
         received = []
-        with pytest.raises(LumoApiError, match=expected_msg) as exc_info:
+        with pytest.raises(LumoApiError, match=expected_msg):
             async for chunk in client.async_stream_chat({"model": "lumo-lite"}):
                 received.append(chunk)
     await server.close()
