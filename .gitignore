@@ -2,4 +2,3 @@ __pycache__/
 .pytest_cache/
 .venv/
 .idea/
-.lumo_test_key

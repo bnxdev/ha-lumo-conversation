@@ -35,20 +35,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      # Home Assistant is installed too: the type check reads its types.
+      - uses: ./.github/actions/setup-ha
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: requirements_*.txt
-      # Two installs: first brings Home Assistant, the second installs dependencies
-      # to the correct versions that the HA release was shipped with.
-      - name: Install the requirements
-        run: |
-          uv pip install --system -r requirements_lint.txt
-          ha="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent)')"
-          uv pip install --system -c "$ha/package_constraints.txt" -r requirements_lint.txt
+          requirements: requirements_lint.txt
       - run: ruff check --output-format=github .
       - run: ruff format --check .
       - run: mypy
@@ -74,31 +65,16 @@ jobs:
             test-package: "==0.13.316"
           - ha: latest
             python: "3.14"
-    env:
-      TEST_PACKAGE: pytest-homeassistant-custom-component${{ matrix.test-package }}
-      EXTRA: ${{ matrix.extra }}
     steps:
       - uses: actions/checkout@v7
       # The release workflow sets the real version from the tag.
       - name: Check that the manifest version is the placeholder
         run: jq -e '.version == "0.0.0"' custom_components/lumo_conversation/manifest.json
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/setup-ha
         with:
           python-version: ${{ matrix.python }}
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: .github/workflows/validate.yml
-          cache-suffix: ha-${{ matrix.ha }}
-      - name: Install Home Assistant ${{ matrix.ha }}
-        run: |
-          uv pip install --system "$TEST_PACKAGE"
-          # Add what the conversation component of this release requires,
-          # within the version limits the release was shipped with.
-          ha="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent)')"
-          jq -r '.requirements[]' "$ha/components/conversation/manifest.json" > conversation.txt
-          uv pip install --system -c "$ha/package_constraints.txt" -r conversation.txt "$TEST_PACKAGE" ${EXTRA:+"$EXTRA"}
-          rm conversation.txt
+          test-package: ${{ matrix.test-package }}
+          extra: ${{ matrix.extra }}
       - run: pytest
 
   # One check with a fixed name that stands for the whole matrix. Require this
@@ -126,20 +102,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: ./.github/actions/setup-ha
         with:
           python-version: "3.14"
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: requirements_test.txt
-      # Two installs: first brings Home Assistant, the second installs dependencies
-      # to the correct versions that the HA release was shipped with.
-      - name: Install the requirements
-        run: |
-          uv pip install --system -r requirements_test.txt
-          ha="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent)')"
-          uv pip install --system -c "$ha/package_constraints.txt" -r requirements_test.txt
       - run: pytest tests/test_live.py
         env:
           LUMO_API_KEY: ${{ secrets.LUMO_API_KEY }}

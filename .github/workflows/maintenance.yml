@@ -47,4 +47,4 @@ jobs:
           - [ ] Turn the \`latest\` row into a pinned \"last on Python $used\" row (leave \`test-package\` unset once to see which version it installs, then pin that).
           - [ ] Add a new \`latest\` row on Python $required.
           - [ ] Set \`python-version\` of the \`live\` job to $required.
-          - [ ] Update the table of tested versions in the README."
+          - [ ] Update the table of tested versions in docs/development.md."
