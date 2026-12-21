@@ -9,12 +9,11 @@ from unittest.mock import patch
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.lumo_conversation.const import DOMAIN
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 from homeassistant.setup import async_setup_component
-
-from custom_components.lumo_conversation.const import DOMAIN
 
 
 @pytest.fixture(autouse=True)
@@ -73,4 +72,6 @@ async def config_entry(hass: HomeAssistant) -> MockConfigEntry:
 
 def text_chunk(text: str, finish: str | None = None) -> dict[str, Any]:
     """Build a streamed text chunk."""
-    return {"choices": [{"index": 0, "delta": {"content": text}, "finish_reason": finish}]}
+    return {
+        "choices": [{"index": 0, "delta": {"content": text}, "finish_reason": finish}]
+    }

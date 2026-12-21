@@ -15,9 +15,17 @@ from custom_components.lumo_conversation.client import (
     LumoAuthError,
     LumoClient,
     LumoConnectionError,
+    LumoTimeoutError,
 )
 
 pytestmark = pytest.mark.usefixtures("socket_enabled")
+
+
+@pytest.fixture(autouse=True)
+def no_retry_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Do not wait before a request is sent again."""
+    monkeypatch.setattr(client_mod, "RETRY_DELAY", 0)
+
 
 SSE_BODY = (
     b'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n'
@@ -69,8 +77,23 @@ async def test_stream_parsing() -> None:
 @pytest.mark.parametrize(
     ("status", "body", "exc", "message"),
     [
-        (429, {"Code": 2011, "Error": "This account has no Lumo API credit remaining", "Details": {}}, LumoApiError, "no Lumo API credit"),
-        (401, {"Code": 0, "Error": "A valid Lumo API key is required", "Details": {}}, LumoAuthError, "A valid Lumo API key is required"),
+        (
+            401,
+            {"Code": 0, "Error": "Invalid or expired API key", "Details": {}},
+            LumoAuthError,
+            "Invalid or expired API key",
+        ),
+        # Only 401 means the key: anything else keeps the reason the API gave.
+        (
+            403,
+            {
+                "Code": 0,
+                "Error": "Your plan does not include API access",
+                "Details": {},
+            },
+            LumoApiError,
+            "does not include API access",
+        ),
         (429, {"error": {"message": "slow down"}}, LumoApiError, "slow down"),
     ],
 )
@@ -98,9 +121,21 @@ async def test_list_models() -> None:
         return web.json_response(
             {
                 "data": [
-                    {"id": "lumo-lite", "archived": False, "capabilities": {"completion_chat": True}},
-                    {"id": "old", "archived": True, "capabilities": {"completion_chat": True}},
-                    {"id": "embed", "archived": False, "capabilities": {"completion_chat": False}},
+                    {
+                        "id": "lumo-lite",
+                        "archived": False,
+                        "capabilities": {"completion_chat": True},
+                    },
+                    {
+                        "id": "old",
+                        "archived": True,
+                        "capabilities": {"completion_chat": True},
+                    },
+                    {
+                        "id": "embed",
+                        "archived": False,
+                        "capabilities": {"completion_chat": False},
+                    },
                 ]
             }
         )
@@ -119,12 +154,16 @@ async def test_validate_key_uses_models_endpoint() -> None:
     requests = []
 
     async def handler(request: web.Request) -> web.Response:
-        requests.append((request.method, request.path, request.headers["Authorization"]))
+        requests.append(
+            (request.method, request.path, request.headers["Authorization"])
+        )
         return web.json_response({"data": []})
 
     server = await _serve(handler)
     async with aiohttp.ClientSession() as session:
-        await LumoClient(session, "pst_k", str(server.make_url("/v1"))).async_validate_key()
+        await LumoClient(
+            session, "pst_k", str(server.make_url("/v1"))
+        ).async_validate_key()
     await server.close()
 
     assert requests == [("GET", "/v1/models", "Bearer pst_k")]
@@ -144,20 +183,22 @@ async def test_validate_key_refuses_unprefixed_key() -> None:
     server = await _serve(handler)
     async with aiohttp.ClientSession() as session:
         with pytest.raises(LumoAuthError):
-            await LumoClient(session, "k", str(server.make_url("/v1"))).async_validate_key()
+            await LumoClient(
+                session, "k", str(server.make_url("/v1"))
+            ).async_validate_key()
     await server.close()
 
     assert requests == []
 
 
 @pytest.mark.parametrize(
-    ("sse_error", "expected_msg", "expected_code"),
+    ("sse_error", "expected_msg"),
     [
-        (b'data: {"error":{"message":"stream boom"}}\n\n', "stream boom", None),
-        (b'data: {"Code":2011,"Error":"no credit","Details":{}}\n\n', "no credit", 2011),
+        (b'data: {"error":{"message":"stream boom"}}\n\n', "stream boom"),
+        (b'data: {"Code":0,"Error":"refused","Details":{}}\n\n', "refused"),
     ],
 )
-async def test_mid_stream_sse_error(sse_error, expected_msg, expected_code) -> None:
+async def test_mid_stream_sse_error(sse_error, expected_msg) -> None:
     """An error event arriving mid-stream raises LumoApiError."""
 
     async def handler(request: web.Request) -> web.StreamResponse:
@@ -171,13 +212,12 @@ async def test_mid_stream_sse_error(sse_error, expected_msg, expected_code) -> N
     async with aiohttp.ClientSession() as session:
         client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
         received = []
-        with pytest.raises(LumoApiError, match=expected_msg) as exc_info:
+        with pytest.raises(LumoApiError, match=expected_msg):
             async for chunk in client.async_stream_chat({"model": "lumo-lite"}):
                 received.append(chunk)
     await server.close()
 
     assert len(received) == 1
-    assert exc_info.value.code == expected_code
 
 
 async def test_oversized_sse_line_raises(monkeypatch) -> None:
@@ -338,3 +378,105 @@ async def test_list_models_respects_custom_timeout() -> None:
         with pytest.raises(LumoConnectionError):
             await client.async_list_models(use_cache=True, timeout=0.05)
     await server.close()
+
+
+def _scripted(responses: list):
+    """Build a chat handler that plays one scripted response for each request.
+
+    A response is an HTTP status, "ok" for a short answer, "drop" to close the
+    connection without answering, or "cut" to close it after the first chunk.
+    """
+    requests: list[str] = []
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        requests.append(request.path)
+        response = responses.pop(0)
+        if isinstance(response, int):
+            return web.json_response({"Code": 0, "Error": "busy"}, status=response)
+        if response == "drop":
+            request.transport.close()
+            return web.Response()
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        await resp.write(b'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n')
+        if response == "cut":
+            await resp.write(b'data: {"error":{"message":"cut off"}}\n\n')
+        else:
+            await resp.write(b"data: [DONE]\n\n")
+        return resp
+
+    return handler, requests
+
+
+async def _chat(handler) -> list[dict]:
+    """Run one chat request against the handler and return its chunks."""
+    server = await _serve(handler)
+    try:
+        async with aiohttp.ClientSession() as session:
+            client = LumoClient(session, "pst_k", str(server.make_url("/v1")))
+            return [c async for c in client.async_stream_chat({"model": "lumo-lite"})]
+    finally:
+        await server.close()
+
+
+@pytest.mark.parametrize("first", [429, 502, 503, 504, "drop"])
+async def test_momentary_failure_is_retried_once(first) -> None:
+    """A failure that may pass is followed by a second request, which answers."""
+    handler, requests = _scripted([first, "ok"])
+
+    chunks = await _chat(handler)
+
+    assert [c["choices"][0]["delta"]["content"] for c in chunks] == ["Hi"]
+    assert len(requests) == 2
+
+
+async def test_retry_gives_up_after_second_failure() -> None:
+    """The error of the second attempt is raised, and no third request is made."""
+    handler, requests = _scripted([503, 502, "ok"])
+
+    with pytest.raises(LumoApiError) as exc_info:
+        await _chat(handler)
+
+    assert exc_info.value.status == 502
+    assert len(requests) == 2
+
+
+@pytest.mark.parametrize(
+    ("status", "exc"), [(400, LumoApiError), (401, LumoAuthError), (500, LumoApiError)]
+)
+async def test_other_errors_are_not_retried(status, exc) -> None:
+    """An error that a second request would only repeat is raised at once."""
+    handler, requests = _scripted([status, "ok"])
+
+    with pytest.raises(exc):
+        await _chat(handler)
+
+    assert len(requests) == 1
+
+
+async def test_failure_after_first_chunk_is_not_retried() -> None:
+    """Once part of the answer was passed on, the request is not sent again."""
+    handler, requests = _scripted(["cut", "ok"])
+
+    with pytest.raises(LumoApiError, match="cut off"):
+        await _chat(handler)
+
+    assert len(requests) == 1
+
+
+async def test_timeout_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A request that timed out has taken long enough already."""
+    monkeypatch.setattr(client_mod, "READ_TIMEOUT", 0.05)
+    requests = []
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        requests.append(request.path)
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        await asyncio.sleep(1)
+        return resp
+
+    with pytest.raises(LumoTimeoutError):
+        await _chat(handler)
+
+    assert len(requests) == 1

@@ -6,3 +6,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Keeps the pinned linters of requirements_lint.txt up to date.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly

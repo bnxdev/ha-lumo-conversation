@@ -4,19 +4,19 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 from unittest.mock import patch
 
 import pytest
 
+from custom_components.lumo_conversation import conversation as conv_mod
+from custom_components.lumo_conversation.client import LumoApiError, LumoAuthError
+from custom_components.lumo_conversation.const import DOMAIN, MAX_TOOL_ITERATIONS
 from homeassistant.components import conversation
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import chat_session, intent
-
-from custom_components.lumo_conversation import conversation as conv_mod
-from custom_components.lumo_conversation.client import LumoApiError, LumoAuthError
-from custom_components.lumo_conversation.const import DOMAIN, MAX_TOOL_ITERATIONS
 
 from .conftest import text_chunk
 
@@ -26,7 +26,11 @@ AGENT = "conversation.proton_lumo_conversation"
 async def test_text_reply(hass: HomeAssistant, config_entry, fake_stream) -> None:
     """A streamed text answer becomes the spoken reply."""
     fake_stream.responses = [
-        [text_chunk("Hello"), text_chunk(" there", "stop"), {"usage": {"prompt_tokens": 5, "completion_tokens": 2}}]
+        [
+            text_chunk("Hello"),
+            text_chunk(" there", "stop"),
+            {"usage": {"prompt_tokens": 5, "completion_tokens": 2}},
+        ]
     ]
 
     result = await conversation.async_converse(
@@ -62,7 +66,10 @@ async def test_tool_call_round_trip(
                                 {
                                     "index": 0,
                                     "id": "call_1",
-                                    "function": {"name": "HassTurnOn", "arguments": '{"na'},
+                                    "function": {
+                                        "name": "HassTurnOn",
+                                        "arguments": '{"na',
+                                    },
                                 }
                             ]
                         }
@@ -111,8 +118,20 @@ async def test_whole_tool_calls_without_index(
                     {
                         "delta": {
                             "tool_calls": [
-                                {"id": "a", "function": {"name": "HassTurnOn", "arguments": '{"name": "one"}'}},
-                                {"id": "b", "function": {"name": "HassTurnOff", "arguments": {"name": "two"}}},
+                                {
+                                    "id": "a",
+                                    "function": {
+                                        "name": "HassTurnOn",
+                                        "arguments": '{"name": "one"}',
+                                    },
+                                },
+                                {
+                                    "id": "b",
+                                    "function": {
+                                        "name": "HassTurnOff",
+                                        "arguments": {"name": "two"},
+                                    },
+                                },
                             ]
                         }
                     }
@@ -135,7 +154,9 @@ async def test_history_is_kept(hass: HomeAssistant, config_entry, fake_stream) -
     """A follow-up in the same conversation carries the earlier turns."""
     fake_stream.responses = [[text_chunk("One", "stop")], [text_chunk("Two", "stop")]]
 
-    first = await conversation.async_converse(hass, "a", None, Context(), agent_id=AGENT)
+    first = await conversation.async_converse(
+        hass, "a", None, Context(), agent_id=AGENT
+    )
     await conversation.async_converse(
         hass, "b", first.conversation_id, Context(), agent_id=AGENT
     )
@@ -149,21 +170,8 @@ async def test_history_is_kept(hass: HomeAssistant, config_entry, fake_stream) -
 
 
 async def test_api_error(hass: HomeAssistant, config_entry, fake_stream) -> None:
-    """An API error gives an error response instead of a crash."""
+    """An API error gives an error response with the reason the API gave."""
     fake_stream.responses = [LumoApiError("boom", 500)]
-
-    result = await conversation.async_converse(
-        hass, "hi", None, Context(), agent_id=AGENT
-    )
-
-    assert result.response.response_type == intent.IntentResponseType.ERROR
-
-
-async def test_auth_error_starts_reauth(
-    hass: HomeAssistant, config_entry, fake_stream
-) -> None:
-    """A rejected key starts the reauthentication flow."""
-    fake_stream.responses = [LumoAuthError("nope")]
 
     result = await conversation.async_converse(
         hass, "hi", None, Context(), agent_id=AGENT
@@ -171,6 +179,23 @@ async def test_auth_error_starts_reauth(
     await hass.async_block_till_done()
 
     assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert "boom" in result.response.speech["plain"]["speech"]
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+
+
+async def test_auth_error_starts_reauth(
+    hass: HomeAssistant, config_entry, fake_stream
+) -> None:
+    """A rejected key starts the reauthentication flow."""
+    fake_stream.responses = [LumoAuthError("Invalid or expired API key")]
+
+    result = await conversation.async_converse(
+        hass, "hi", None, Context(), agent_id=AGENT
+    )
+    await hass.async_block_till_done()
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert "Invalid or expired API key" in result.response.speech["plain"]["speech"]
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
@@ -328,12 +353,41 @@ async def test_oversized_image_attachment_rejected(
         conv_mod._encode_attachment(big_path, "image/png")
 
 
-async def test_missing_image_attachment_raises_ha_error(tmp_path: Path) -> None:
+async def test_missing_image_attachment_raises_ha_error(
+    hass: HomeAssistant, config_entry, tmp_path: Path
+) -> None:
     """Missing or unreadable attachment files raise HomeAssistantError."""
     missing_path = tmp_path / "missing.png"
 
-    with pytest.raises(HomeAssistantError, match="Could not read attachment"):
+    with pytest.raises(
+        HomeAssistantError, match=r"Could not read attachment missing\.png"
+    ) as exc_info:
         conv_mod._encode_attachment(missing_path, "image/png")
+
+    assert exc_info.value.translation_domain == DOMAIN
+    assert exc_info.value.translation_key == "attachment_unreadable"
+
+
+def test_every_error_has_a_text() -> None:
+    """Each error raised by the agent has a text, with the placeholders it is given."""
+    component = Path(conv_mod.__file__).parent
+    texts = json.loads((component / "translations" / "en.json").read_text())[
+        "exceptions"
+    ]
+    raised = re.findall(
+        r'_error\(\s*"(\w+)"((?:,\s*\w+=[^,)]+(?:\([^)]*\))?)*)',
+        (component / "conversation.py").read_text(),
+    )
+    assert raised
+
+    used = set()
+    for key, arguments in raised:
+        used.add(key)
+        given = set(re.findall(r"(\w+)=", arguments))
+        wanted = set(re.findall(r"{(\w+)}", texts[key]["message"]))
+        assert wanted == given, key
+    # And no text is left over from an error that is no longer raised.
+    assert used == set(texts)
 
 
 async def test_max_tool_iterations_exhausted(
@@ -369,8 +423,9 @@ async def test_max_tool_iterations_exhausted(
 
     assert len(fake_stream.payloads) == MAX_TOOL_ITERATIONS
     assert result.response.response_type == intent.IntentResponseType.ERROR
-    assert f"maximum of {MAX_TOOL_ITERATIONS} tool calls" in (
-        result.response.speech["plain"]["speech"]
+    assert (
+        f"maximum of {MAX_TOOL_ITERATIONS} tool calls"
+        in (result.response.speech["plain"]["speech"])
     )
 
 
@@ -378,7 +433,16 @@ async def test_max_tool_iterations_exhausted(
     "chunks",
     [
         [],
-        [{"choices": [{"delta": {"role": "assistant", "content": ""}, "finish_reason": "stop"}]}],
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {"role": "assistant", "content": ""},
+                        "finish_reason": "stop",
+                    }
+                ]
+            }
+        ],
     ],
 )
 async def test_empty_stream_returns_error(

@@ -10,16 +10,15 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from homeassistant.const import CONF_API_KEY
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
-from homeassistant.util import dt as dt_util
-
 from custom_components.lumo_conversation.const import (
     CONF_EXPIRES,
     CONF_EXPIRES_IN,
     DOMAIN,
 )
+from homeassistant.const import CONF_API_KEY
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.util import dt as dt_util
 
 ISSUES = ("key_expiring", "key_expiring_soon", "key_expired")
 
@@ -80,7 +79,11 @@ async def test_issue_advances_over_time(hass: HomeAssistant, freezer) -> None:
     entry = await _setup(hass, 15)
     assert not _active(hass, entry)
 
-    for days, expected in ((1, "key_expiring"), (11, "key_expiring_soon"), (4, "key_expired")):
+    for days, expected in (
+        (1, "key_expiring"),
+        (11, "key_expiring_soon"),
+        (4, "key_expired"),
+    ):
         freezer.tick(timedelta(days=days))
         async_fire_time_changed(hass)
         await hass.async_block_till_done()

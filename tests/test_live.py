@@ -17,18 +17,12 @@ from unittest.mock import patch
 
 import aiohttp
 import pytest
-import pytest_socket
 from pytest_homeassistant_custom_component import plugins
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_mock_service,
 )
-
-from homeassistant.components import conversation
-from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
-from homeassistant.core import Context, HomeAssistant
-from homeassistant.helpers import entity_registry as er, intent, llm
-from homeassistant.setup import async_setup_component
+import pytest_socket
 
 from custom_components.lumo_conversation.client import (
     API_KEY_PREFIX,
@@ -36,6 +30,11 @@ from custom_components.lumo_conversation.client import (
     LumoClient,
 )
 from custom_components.lumo_conversation.const import DEFAULT_CHAT_MODEL, DOMAIN
+from homeassistant.components import conversation
+from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers import entity_registry as er, intent, llm
+from homeassistant.setup import async_setup_component
 
 API_KEY = os.environ.get("LUMO_API_KEY")
 
@@ -46,7 +45,7 @@ pytestmark = pytest.mark.skipif(not API_KEY, reason="LUMO_API_KEY is not set")
 def allow_network():
     """Lift the network block for this module; the harness restores it per test."""
     pytest_socket.enable_socket()
-    pytest_socket._remove_restrictions()  # noqa: SLF001
+    pytest_socket._remove_restrictions()
 
 
 @pytest.fixture
@@ -66,7 +65,7 @@ class _RealResolver(aiohttp.abc.AbstractResolver):
     async def resolve(self, host, port=0, family=socket.AF_INET):
         infos = await asyncio.get_running_loop().run_in_executor(
             None,
-            plugins._real_getaddrinfo,  # noqa: SLF001
+            plugins._real_getaddrinfo,
             host,
             port,
             family,
@@ -252,7 +251,10 @@ async def test_live_turn_on_light(
         )
     ]
     result = await conversation.async_converse(
-        hass, "Turn on the kitchen light", None, Context(),
+        hass,
+        "Turn on the kitchen light",
+        None,
+        Context(),
         agent_id=agent_id,
     )
 

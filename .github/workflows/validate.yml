@@ -30,6 +30,24 @@ jobs:
         with:
           category: integration
 
+  # Style, import order, likely bugs and types. Settings are in pyproject.toml.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: requirements_*.txt
+      # Home Assistant is installed too: the type check reads its types.
+      - run: uv pip install --system -r requirements_lint.txt
+      - run: ruff check --output-format=github .
+      - run: ruff format --check .
+      - run: mypy
+
   test-matrix:
     name: HA ${{ matrix.ha }}, Python ${{ matrix.python }}
     runs-on: ubuntu-latest
