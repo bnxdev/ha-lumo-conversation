@@ -86,75 +86,8 @@ To replace the key or change its date at any time, choose **Reconfigure** from t
 
 Otherwise, when a key expires an "Authentication expired" error will be shown in **Settings > Repairs**.
 
-## Notes
+## More
 
-The `lumo-lite` model works well for conversations, is much cheaper and - unless Proton is under heavy load - is quick to answer.
-
-### Estimated cost
-
-Using `lumo-lite` with 15 entities, weather and to-do lists, asking 10 questions (device control, forecast etc) results in this usage:
-
-```
-Uncached input: 11.2k
-Cached input: 40.3k
-Output: 638
-Balance used: less than 0.01 credits
-```
-
-(As reported by Lumo on the "API Usage & Balance" page)
-
-This is an example from my setup and only intended as a guide - your setup will differ!
-
-## Translations
-
-The integration is available in Chinese (Simplified), Czech, Danish, Dutch, English, French, German, Italian, Japanese, Korean, Norwegian, Polish, Portuguese, Portuguese (Brazil), Russian, Spanish and Swedish. Home Assistant picks the one that matches your language.
-
-All but English were translated by machine, with the [Proton Translate API](https://developer.proton.me/translate-api), and have not been checked by a native speaker. To correct a text or add a language, [open a translation issue](https://github.com/bnxdev/ha-lumo-conversation/issues/new?template=translation.yml) or a pull request.
-
-## Development
-
-```sh
-pip install -r requirements_test.txt
-# Re-apply with versions that Home Assistant was shipped with (newer releases of HAs dependencies can break things).
-pip install -r requirements_test.txt -c "$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
-pytest
-```
-
-### Linting
-
-```sh
-pip install -r requirements_lint.txt
-ruff check .
-ruff format .
-mypy
-```
-
-The settings are in [`pyproject.toml`](pyproject.toml), and the same checks run on each pull request.
-
-### Translating
-
-After changing a text in `translations/en.json`, the other languages are filled in with:
-
-```sh
-LUMO_API_KEY=pst_... python scripts/translate.py
-```
-
-Only texts that a language does not have yet are translated, so corrections made by hand are kept. A text whose English changed has to be removed from the other files first, or everything redone with `--all`. Add a language by naming it, such as `python scripts/translate.py fi`. This uses the credit of the key: about 4,000 characters for each language.
-
-### Testing
-
-Supply a Lumo API key in the `LUMO_API_KEY` environment variable to run the optional live tests.
-
-### Reference
-
-Each pull request is tested against these Home Assistant releases:
-
-| Home Assistant | Python | Why |
-| --- | --- | --- |
-| 2025.8.3 | 3.13 | The oldest supported release, to catch use of anything newer releases added. |
-| 2026.2.3 | 3.13 | The last release that runs on Python 3.13. Home Assistant 2026.3 and newer need Python 3.14. |
-| Latest | 3.14 | The newest release the test package supports, to catch changes in Home Assistant itself. |
-
-The rows are defined in [`validate.yml`](.github/workflows/validate.yml). 
-
-The Python version each release needs is the `requires_python` field of the [`homeassistant` releases on PyPI](https://pypi.org/project/homeassistant/#history).
+- [Notes](docs/notes.md): which Lumo model to choose and an example of what it might cost.
+- [Development](docs/development.md): setting up, linting, translating, testing and the Home Assistant releases each pull request is tested against.
+- [Translations](docs/translations.md): the available languages and how to correct or add one.

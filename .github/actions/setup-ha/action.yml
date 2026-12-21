@@ -1,0 +1,45 @@
+name: Set up Home Assistant
+description: >-
+  Installs Python and uv, then a Home Assistant release together with what the
+  tests of the integration need. The repository has to be checked out first.
+
+inputs:
+  python-version:
+    description: The Python version to install, such as 3.14.
+    required: true
+  test-package:
+    description: >-
+      Version of pytest-homeassistant-custom-component, such as "==0.13.272".
+      Each of its releases is built for one Home Assistant release, so this
+      selects the Home Assistant version. Empty for the newest.
+    default: ""
+  requirements:
+    description: The requirements file to install.
+    default: requirements_test.txt
+  extra:
+    description: One more requirement, such as "pycares<5". Empty for none.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: true
+        cache-dependency-glob: |
+          requirements_*.txt
+          .github/actions/setup-ha/**
+        # A cache for each Home Assistant release.
+        cache-suffix: ha-${{ inputs.test-package || 'latest' }}
+    - name: Install Home Assistant and the requirements
+      shell: bash
+      env:
+        # Install into the Python set up above, not into a virtual environment.
+        UV_SYSTEM_PYTHON: "1"
+        TEST_PACKAGE: ${{ inputs.test-package }}
+        REQUIREMENTS: ${{ inputs.requirements }}
+        EXTRA: ${{ inputs.extra }}
+      run: bash "$GITHUB_ACTION_PATH/install.sh"
