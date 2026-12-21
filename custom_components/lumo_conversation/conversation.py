@@ -50,6 +50,15 @@ async def async_setup_entry(
     async_add_entities([LumoConversationEntity(entry)])
 
 
+def _error(key: str, **placeholders: str) -> HomeAssistantError:
+    """Build an error whose text is in the "exceptions" part of the translations."""
+    return HomeAssistantError(
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders=placeholders or None,
+    )
+
+
 def _format_tool(
     tool: llm.Tool, custom_serializer: Any | None
 ) -> dict[str, Any]:
@@ -67,21 +76,22 @@ def _format_tool(
 
 def _encode_attachment(path: Path, mime_type: str) -> dict[str, Any]:
     """Read an image from disk into an image_url content part."""
-    size_error = (
-        f"Attachment {path.name} exceeds the "
-        f"{MAX_ATTACHMENT_BYTES // (1024 * 1024)} MiB size limit"
+    size_error = _error(
+        "attachment_too_large",
+        name=path.name,
+        limit=str(MAX_ATTACHMENT_BYTES // (1024 * 1024)),
     )
     try:
         if path.stat().st_size > MAX_ATTACHMENT_BYTES:
-            raise HomeAssistantError(size_error)
+            raise size_error
         with path.open("rb") as file:
             raw = file.read(MAX_ATTACHMENT_BYTES + 1)
     except OSError as err:
-        raise HomeAssistantError(
-            f"Could not read attachment {path.name}: {err}"
+        raise _error(
+            "attachment_unreadable", name=path.name, error=str(err)
         ) from err
     if len(raw) > MAX_ATTACHMENT_BYTES:
-        raise HomeAssistantError(size_error)
+        raise size_error
     data = base64.b64encode(raw).decode()
     return {
         "type": "image_url",
@@ -132,9 +142,8 @@ async def _convert_content(
         parts: list[dict[str, Any]] = [{"type": "text", "text": content.content}]
         for attachment in attachments:
             if not attachment.mime_type.startswith("image/"):
-                raise HomeAssistantError(
-                    "Lumo only accepts image attachments, got "
-                    f"{attachment.mime_type}"
+                raise _error(
+                    "attachment_not_image", mime_type=attachment.mime_type
                 )
             parts.append(
                 await hass.async_add_executor_job(
@@ -241,13 +250,10 @@ async def _transform_stream(
     if not tool_calls:
         if not has_content:
             if has_thinking and finish_reason == "length":
-                raise HomeAssistantError(
-                    "Lumo ran out of response tokens while reasoning. "
-                    "Increase or clear the maximum response tokens."
-                )
+                raise _error("out_of_tokens_while_reasoning")
             if has_thinking:
-                raise HomeAssistantError("Lumo returned reasoning without an answer")
-            raise HomeAssistantError("Lumo returned an empty response")
+                raise _error("reasoning_without_answer")
+            raise _error("empty_response")
         return
 
     inputs: list[llm.ToolInput] = []
@@ -255,13 +261,9 @@ async def _transform_stream(
         try:
             tool_args = json.loads(call["arguments"]) if call["arguments"] else {}
         except ValueError as err:
-            raise HomeAssistantError(
-                f"Lumo sent invalid arguments for tool {call['name']}"
-            ) from err
+            raise _error("invalid_tool_arguments", tool=call["name"]) from err
         if not isinstance(tool_args, dict):
-            raise HomeAssistantError(
-                f"Lumo sent invalid arguments for tool {call['name']}"
-            )
+            raise _error("invalid_tool_arguments", tool=call["name"])
         inputs.append(
             llm.ToolInput(
                 id=call["id"] or ulid_util.ulid_now(),
@@ -365,15 +367,10 @@ class LumoConversationEntity(conversation.ConversationEntity):
                         messages.append(message)
             except LumoAuthError as err:
                 self.entry.async_start_reauth(self.hass)
-                raise HomeAssistantError(
-                    f"The Lumo API rejected the key: {err}. "
-                    "Enter a new key to continue."
-                ) from err
+                raise _error("key_rejected", message=str(err)) from err
             except LumoError as err:
                 LOGGER.error("Error talking to the Lumo API: %s", err)
-                raise HomeAssistantError(
-                    f"Error talking to the Lumo API: {err}"
-                ) from err
+                raise _error("api_error", message=str(err)) from err
 
             if not chat_log.unresponded_tool_results:
                 break
@@ -382,7 +379,4 @@ class LumoConversationEntity(conversation.ConversationEntity):
                 "Lumo reached the maximum of %d tool call iterations",
                 MAX_TOOL_ITERATIONS,
             )
-            raise HomeAssistantError(
-                f"Lumo reached the maximum of {MAX_TOOL_ITERATIONS} tool calls "
-                "without producing a final answer"
-            )
+            raise _error("too_many_tool_calls", limit=str(MAX_TOOL_ITERATIONS))

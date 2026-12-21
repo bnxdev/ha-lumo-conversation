@@ -97,6 +97,38 @@
       }
     }
   },
+  "exceptions": {
+    "attachment_too_large": {
+      "message": "Attachment {name} exceeds the {limit} MiB size limit."
+    },
+    "attachment_unreadable": {
+      "message": "Could not read attachment {name}: {error}"
+    },
+    "attachment_not_image": {
+      "message": "Lumo only accepts image attachments, got {mime_type}."
+    },
+    "out_of_tokens_while_reasoning": {
+      "message": "Lumo ran out of response tokens while reasoning. Increase or clear the maximum response tokens."
+    },
+    "reasoning_without_answer": {
+      "message": "Lumo returned reasoning without an answer."
+    },
+    "empty_response": {
+      "message": "Lumo returned an empty response."
+    },
+    "invalid_tool_arguments": {
+      "message": "Lumo sent invalid arguments for tool {tool}."
+    },
+    "key_rejected": {
+      "message": "The Lumo API rejected the key: {message}. Enter a new key to continue."
+    },
+    "api_error": {
+      "message": "Error talking to the Lumo API: {message}"
+    },
+    "too_many_tool_calls": {
+      "message": "Lumo reached the maximum of {limit} tool calls without producing a final answer."
+    }
+  },
   "issues": {
     "key_expiring": {
       "title": "The Lumo API key expires on {date}",

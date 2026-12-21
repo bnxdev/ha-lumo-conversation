@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 from unittest.mock import patch
 
 import pytest
@@ -332,12 +333,41 @@ async def test_oversized_image_attachment_rejected(
         conv_mod._encode_attachment(big_path, "image/png")
 
 
-async def test_missing_image_attachment_raises_ha_error(tmp_path: Path) -> None:
+async def test_missing_image_attachment_raises_ha_error(
+    hass: HomeAssistant, config_entry, tmp_path: Path
+) -> None:
     """Missing or unreadable attachment files raise HomeAssistantError."""
     missing_path = tmp_path / "missing.png"
 
-    with pytest.raises(HomeAssistantError, match="Could not read attachment"):
+    with pytest.raises(
+        HomeAssistantError, match="Could not read attachment missing.png"
+    ) as exc_info:
         conv_mod._encode_attachment(missing_path, "image/png")
+
+    assert exc_info.value.translation_domain == DOMAIN
+    assert exc_info.value.translation_key == "attachment_unreadable"
+
+
+def test_every_error_has_a_text() -> None:
+    """Each error raised by the agent has a text, with the placeholders it is given."""
+    component = Path(conv_mod.__file__).parent
+    texts = json.loads((component / "translations" / "en.json").read_text())[
+        "exceptions"
+    ]
+    raised = re.findall(
+        r'_error\(\s*"(\w+)"((?:,\s*\w+=[^,)]+(?:\([^)]*\))?)*)',
+        (component / "conversation.py").read_text(),
+    )
+    assert raised
+
+    used = set()
+    for key, arguments in raised:
+        used.add(key)
+        given = set(re.findall(r"(\w+)=", arguments))
+        wanted = set(re.findall(r"{(\w+)}", texts[key]["message"]))
+        assert wanted == given, key
+    # And no text is left over from an error that is no longer raised.
+    assert used == set(texts)
 
 
 async def test_max_tool_iterations_exhausted(
