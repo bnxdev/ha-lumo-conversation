@@ -12,6 +12,8 @@ on:
   schedule:
     - cron: "17 10 * * 2"
   workflow_dispatch:
+  # Lets the release workflow run these checks on a tag before publishing.
+  workflow_call:
 
 permissions:
   contents: read
@@ -90,8 +92,12 @@ jobs:
       - name: Check that every matrix row passed
         run: test "${{ needs.test-matrix.result }}" = success
 
+  # Runs on main and, as part of a release, on its version tag. The "live"
+  # environment has to allow both: its secret is not given to anything else.
   live:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     # Used for its secret and its branch restriction only: nothing is
     # deployed, so no deployment is recorded.

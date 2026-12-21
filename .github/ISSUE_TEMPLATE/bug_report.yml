@@ -49,3 +49,11 @@ body:
       render: text
     validations:
       required: false
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Under Settings > Devices & services, open the integration, choose "Download diagnostics" from its menu and drag the file here. It holds the settings of the integration, without the API key or the text of your instructions.
+    validations:
+      required: false

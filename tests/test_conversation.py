@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 import re
 from unittest.mock import patch
@@ -21,6 +22,7 @@ from homeassistant.helpers import chat_session, intent
 from .conftest import text_chunk
 
 AGENT = "conversation.proton_lumo_conversation"
+LOGGER_NAME = "custom_components.lumo_conversation"
 
 
 async def test_text_reply(hass: HomeAssistant, config_entry, fake_stream) -> None:
@@ -558,3 +560,74 @@ async def test_invalid_tool_call_arguments_return_error(
 
     assert result.response.response_type == intent.IntentResponseType.ERROR
     assert "invalid arguments" in result.response.speech["plain"]["speech"]
+
+
+async def test_failed_turn_is_logged(
+    hass: HomeAssistant, config_entry, fake_stream, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A turn that fails leaves a line in the log, which Home Assistant does not write."""
+    fake_stream.responses = [[{"choices": [{"delta": {}, "finish_reason": "stop"}]}]]
+
+    result = await conversation.async_converse(
+        hass, "hi", None, Context(), agent_id=AGENT
+    )
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    records = [
+        r
+        for r in caplog.records
+        if r.name == LOGGER_NAME and r.levelno >= logging.WARNING
+    ]
+    assert [(r.levelno, r.getMessage()) for r in records] == [
+        (
+            logging.WARNING,
+            "Lumo could not answer (empty_response): Lumo returned an empty response",
+        )
+    ]
+
+
+async def test_api_failure_is_logged_as_error(
+    hass: HomeAssistant, config_entry, fake_stream, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failure of the API is logged once, as an error."""
+    fake_stream.responses = [LumoApiError("boom", 500)]
+
+    await conversation.async_converse(hass, "hi", None, Context(), agent_id=AGENT)
+
+    records = [
+        r
+        for r in caplog.records
+        if r.name == LOGGER_NAME and r.levelno >= logging.WARNING
+    ]
+    assert [(r.levelno, r.getMessage()) for r in records] == [
+        (
+            logging.ERROR,
+            "Lumo could not answer (api_error): Error talking to the Lumo API: boom",
+        )
+    ]
+
+
+async def test_debug_log_has_no_message_text(
+    hass: HomeAssistant, config_entry, fake_stream, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Debug logging describes the request and the answer without their text."""
+    caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
+    fake_stream.responses = [
+        [
+            text_chunk("The door code is 1234", "stop"),
+            {"usage": {"prompt_tokens": 50, "completion_tokens": 7}},
+        ]
+    ]
+
+    await conversation.async_converse(
+        hass, "what is my secret door code", None, Context(), agent_id=AGENT
+    )
+
+    messages = [r.getMessage() for r in caplog.records if r.name == LOGGER_NAME]
+    assert len(messages) == 2
+    assert messages[0].startswith("Request 1 to Lumo: model=lumo-lite, messages=2, ")
+    assert messages[1] == (
+        "Lumo answered: finish_reason=stop, text=True, reasoning=False, "
+        "tool_calls=[], input_tokens=50, output_tokens=7"
+    )
+    assert not any("door code" in message for message in messages)
