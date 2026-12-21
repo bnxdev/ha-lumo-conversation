@@ -6,22 +6,45 @@ name: Release
 # The tag is the single source of truth for the version: it is written into
 # the manifest.json of the release archive. The manifest in the repository
 # keeps the placeholder 0.0.0 and is never changed by a release.
+#
+# Nothing is published unless the tag is on main and every check of the
+# Validate workflow passes for it, the tests against the real Lumo API
+# included.
 on:
   push:
     tags:
       - "v*.*.*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # The same checks as on main, for the commit of the tag. The "live"
+  # environment gives its secret to the job of that workflow that names it.
+  validate:
+    uses: ./.github/workflows/validate.yml
+
   release:
+    needs: validate
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       MANIFEST: custom_components/lumo_conversation/manifest.json
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The whole history, to tell whether the tag is on main.
+          fetch-depth: 0
+
+      - name: Check that the tag is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "Tag $GITHUB_REF_NAME is not on main" >&2
+            exit 1
+          fi
 
       - name: Set the manifest version from the tag
         run: |

@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Zaktualizuj klucz API Lumo",
-        "description": "API Lumo odrzuciło zapisany klucz. Wpisz nowy.",
+        "description": "API Lumo odrzuciło zapisany klucz. Wprowadź nowy. Zapisana data wygaśnięcia starego klucza została usunięta, więc podaj poniżej datę wygaśnięcia nowego klucza, aby nadal otrzymywać przypomnienia.",
         "data": {
           "api_key": "Klucz API",
           "expires_in": "Wygasanie klucza",

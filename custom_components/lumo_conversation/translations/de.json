@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Lumo-API-Schlüssel aktualisieren",
-        "description": "Die Lumo-API hat den gespeicherten Schlüssel abgelehnt. Gib einen neuen ein.",
+        "description": "Die Lumo API hat den gespeicherten Schlüssel abgelehnt. Gib einen neuen ein. Das für den alten Schlüssel gespeicherte Ablaufdatum wird gelöscht, also trage unten das des neuen Schlüssels ein, damit du weiterhin Erinnerungen erhältst.",
         "data": {
           "api_key": "API-Schlüssel",
           "expires_in": "Schlüssel läuft ab",

@@ -20,16 +20,6 @@ mypy
 
 The settings are in [`pyproject.toml`](../pyproject.toml), and the same checks run on each pull request.
 
-## Translating
-
-After changing a text in `translations/en.json`, the other languages are filled in with:
-
-```sh
-LUMO_API_KEY=pst_... python scripts/translate.py
-```
-
-Only texts that a language does not have yet are translated, so corrections made by hand are kept. A text whose English changed has to be removed from the other files first, or everything redone with `--all`. Add a language by naming it, such as `python scripts/translate.py fi`. This uses the credit of the key: about 4,000 characters for each language.
-
 ## Testing
 
 Supply a Lumo API key in the `LUMO_API_KEY` environment variable to run the optional live tests.

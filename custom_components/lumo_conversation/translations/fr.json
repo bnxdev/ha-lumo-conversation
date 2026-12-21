@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Mettre à jour la clé API Lumo",
-        "description": "L'API Lumo a rejeté la clé enregistrée. Saisissez-en une nouvelle.",
+        "description": "L'API Lumo a rejeté la clé enregistrée. Saisissez-en une nouvelle. La date d'expiration enregistrée pour l'ancienne clé est effacée ; renseignez ci-dessous celle de la nouvelle clé pour continuer à recevoir des rappels.",
         "data": {
           "api_key": "Clé API",
           "expires_in": "Expiration de la clé",

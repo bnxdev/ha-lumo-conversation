@@ -1,13 +1,7 @@
-<p align="center">
-  <picture>
+<picture>
     <source media="(prefers-color-scheme: dark)" srcset="custom_components/lumo_conversation/brand/dark_logo@2x.png">
     <img src="custom_components/lumo_conversation/brand/logo@2x.png" alt="Lumo Conversation for Home Assistant" height="128">
-  </picture>
-</p>
-
-<p align="center">
-  <img src="assets/example.jpg" alt="An Assist conversation answered by Lumo" width="420">
-</p>
+</picture>
 
 # Proton Lumo Conversation for Home Assistant
 
@@ -17,12 +11,14 @@ A custom integration that adds [Proton Lumo](https://lumo.proton.me) as a conver
 - Can control your home through the Assist API (tool calling).
 - Streams replies, so speech starts before the answer is complete.
 - Options for model, instructions, reasoning effort, Lumo's web search and a response token limit.
+  
+<img src="assets/example.jpg" alt="An Assist conversation answered by Lumo" width="420">
 
 Lumo and the Lumo logo are trademarks of Proton. This project is not affiliated with or endorsed by Proton.
 
 ## Requirements
 
-- Home Assistant 2025.8 or newer (tested on 2026.12).
+- Home Assistant 2025.8 or newer.
 - A Lumo API key.
   - Create the key in Lumo under **API > API keys**. Usage is billed per token.
   - API access needs a Proton plan that includes it (Lumo Ultra, Proton Visionary, Lumo Professional or Proton Workspace Premium).
@@ -74,3 +70,4 @@ Otherwise, when a key expires an "Authentication expired" error will be shown in
 - [Notes](docs/notes.md): which Lumo model to choose and an example of what it might cost.
 - [Development](docs/development.md): setting up, linting, translating, testing and the Home Assistant releases each pull request is tested against.
 - [Translations](docs/translations.md): the available languages and how to correct or add one.
+- [Releases](https://github.com/bnxdev/ha-lumo-conversation/releases): what changed in each version.

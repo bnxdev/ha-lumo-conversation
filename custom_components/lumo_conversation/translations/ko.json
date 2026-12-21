@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Lumo API 키 업데이트",
-        "description": "저장된 키가 Lumo API에서 거부되었습니다. 새 키를 입력하세요.",
+        "description": "저장된 키가 Lumo API에서 거부되었습니다. 새 키를 입력하세요. 기존 키의 만료일은 삭제되므로, 알림을 계속 받으려면 아래에 새 키의 만료일을 설정하세요.",
         "data": {
           "api_key": "API 키",
           "expires_in": "키 만료",

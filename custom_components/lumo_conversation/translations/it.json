@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Aggiorna la chiave API di Lumo",
-        "description": "L'API di Lumo ha rifiutato la chiave salvata. Inseriscine una nuova.",
+        "description": "L'API di Lumo ha rifiutato la chiave salvata. Inseriscine una nuova. La data di scadenza salvata per la vecchia chiave è stata cancellata, quindi imposta qui sotto quella della nuova chiave per continuare a ricevere i promemoria.",
         "data": {
           "api_key": "Chiave API",
           "expires_in": "Scadenza chiave",

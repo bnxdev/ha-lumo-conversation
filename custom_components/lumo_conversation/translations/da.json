@@ -16,7 +16,7 @@
       },
       "reauth_confirm": {
         "title": "Opdater Lumo API-nøglen",
-        "description": "Lumo API afviste den gemte nøgle. Indtast en ny.",
+        "description": "Lumo API afviste den gemte nøgle. Indtast en ny. Udløbsdatoen, der er gemt for den gamle nøgle, er slettet, så angiv udløbsdatoen for den nye nøgle nedenfor for fortsat at få påmindelser.",
         "data": {
           "api_key": "API-nøgle",
           "expires_in": "Nøglen udløber",

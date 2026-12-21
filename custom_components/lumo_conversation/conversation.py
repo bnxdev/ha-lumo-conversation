@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 from collections.abc import AsyncGenerator
 import json
+import logging
 from pathlib import Path
 from typing import Any, Literal
 
@@ -181,9 +182,11 @@ async def _transform_stream(
     has_content = False
     has_thinking = False
     finish_reason: str | None = None
+    usage: dict[str, Any] | None = None
 
     async for chunk in stream:
-        if usage := chunk.get("usage"):
+        if chunk_usage := chunk.get("usage"):
+            usage = chunk_usage
             chat_log.async_trace(
                 {
                     "stats": {
@@ -239,6 +242,18 @@ async def _transform_stream(
                 call["arguments"] += arguments
             elif isinstance(arguments, dict):
                 call["arguments"] = json.dumps(arguments)
+
+    # What came back, without any of its text: safe to share in a bug report.
+    LOGGER.debug(
+        "Lumo answered: finish_reason=%s, text=%s, reasoning=%s, tool_calls=%s, "
+        "input_tokens=%s, output_tokens=%s",
+        finish_reason,
+        has_content,
+        has_thinking,
+        [call["name"] for call in tool_calls],
+        (usage or {}).get("prompt_tokens"),
+        (usage or {}).get("completion_tokens"),
+    )
 
     if not tool_calls:
         if not has_content:
@@ -313,7 +328,21 @@ class LumoConversationEntity(conversation.ConversationEntity):
         except conversation.ConverseError as err:
             return err.as_conversation_result()
 
-        await self._async_handle_chat_log(chat_log)
+        try:
+            await self._async_handle_chat_log(chat_log)
+        except HomeAssistantError as err:
+            # Home Assistant turns the error into the reply and logs nothing,
+            # so it is logged here: every failed turn leaves a line behind.
+            LOGGER.log(
+                # An API failure was logged as an error before, and still is.
+                logging.ERROR
+                if err.translation_key == "api_error"
+                else logging.WARNING,
+                "Lumo could not answer (%s): %s",
+                err.translation_key,
+                err,
+            )
+            raise
 
         return conversation.async_get_result_from_chat_log(user_input, chat_log)
 
@@ -350,7 +379,18 @@ class LumoConversationEntity(conversation.ConversationEntity):
         ]
         payload["messages"] = messages
 
-        for _iteration in range(MAX_TOOL_ITERATIONS):
+        for iteration in range(1, MAX_TOOL_ITERATIONS + 1):
+            # The shape of the request, without any of its text.
+            LOGGER.debug(
+                "Request %d to Lumo: model=%s, messages=%d, tools=%d, "
+                "reasoning_effort=%s, max_tokens=%s",
+                iteration,
+                payload["model"],
+                len(messages),
+                len(tools),
+                payload.get("reasoning_effort"),
+                payload.get("max_tokens"),
+            )
             try:
                 async for content in chat_log.async_add_delta_content_stream(
                     self.entity_id,
@@ -362,14 +402,9 @@ class LumoConversationEntity(conversation.ConversationEntity):
                 self.entry.async_start_reauth(self.hass)
                 raise _error("key_rejected", message=str(err)) from err
             except LumoError as err:
-                LOGGER.error("Error talking to the Lumo API: %s", err)
                 raise _error("api_error", message=str(err)) from err
 
             if not chat_log.unresponded_tool_results:
                 break
         else:
-            LOGGER.warning(
-                "Lumo reached the maximum of %d tool call iterations",
-                MAX_TOOL_ITERATIONS,
-            )
             raise _error("too_many_tool_calls", limit=str(MAX_TOOL_ITERATIONS))
