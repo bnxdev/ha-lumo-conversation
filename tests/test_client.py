@@ -69,8 +69,9 @@ async def test_stream_parsing() -> None:
 @pytest.mark.parametrize(
     ("status", "body", "exc", "message"),
     [
-        (429, {"Code": 2011, "Error": "This account has no Lumo API credit remaining", "Details": {}}, LumoApiError, "no Lumo API credit"),
-        (401, {"Code": 0, "Error": "A valid Lumo API key is required", "Details": {}}, LumoAuthError, "A valid Lumo API key is required"),
+        (401, {"Code": 0, "Error": "Invalid or expired API key", "Details": {}}, LumoAuthError, "Invalid or expired API key"),
+        # Only 401 means the key: anything else keeps the reason the API gave.
+        (403, {"Code": 0, "Error": "Your plan does not include API access", "Details": {}}, LumoApiError, "does not include API access"),
         (429, {"error": {"message": "slow down"}}, LumoApiError, "slow down"),
     ],
 )
@@ -151,13 +152,13 @@ async def test_validate_key_refuses_unprefixed_key() -> None:
 
 
 @pytest.mark.parametrize(
-    ("sse_error", "expected_msg", "expected_code"),
+    ("sse_error", "expected_msg"),
     [
-        (b'data: {"error":{"message":"stream boom"}}\n\n', "stream boom", None),
-        (b'data: {"Code":2011,"Error":"no credit","Details":{}}\n\n', "no credit", 2011),
+        (b'data: {"error":{"message":"stream boom"}}\n\n', "stream boom"),
+        (b'data: {"Code":0,"Error":"refused","Details":{}}\n\n', "refused"),
     ],
 )
-async def test_mid_stream_sse_error(sse_error, expected_msg, expected_code) -> None:
+async def test_mid_stream_sse_error(sse_error, expected_msg) -> None:
     """An error event arriving mid-stream raises LumoApiError."""
 
     async def handler(request: web.Request) -> web.StreamResponse:
@@ -177,7 +178,6 @@ async def test_mid_stream_sse_error(sse_error, expected_msg, expected_code) -> N
     await server.close()
 
     assert len(received) == 1
-    assert exc_info.value.code == expected_code
 
 
 async def test_oversized_sse_line_raises(monkeypatch) -> None:

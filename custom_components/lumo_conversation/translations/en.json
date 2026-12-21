@@ -10,7 +10,7 @@
           "expires": "Expiry date (optional)"
         },
         "data_description": {
-          "expires_in": "Pick the lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
+          "expires_in": "Select the lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
           "expires": "Only used when \"Key expires\" is set to \"Custom date\"."
         }
       },
@@ -23,7 +23,7 @@
           "expires": "Expiry date (optional)"
         },
         "data_description": {
-          "expires_in": "Pick the lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
+          "expires_in": "Select the lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
           "expires": "Only used when \"Key expires\" is set to \"Custom date\"."
         }
       },
@@ -37,16 +37,16 @@
         },
         "data_description": {
           "api_key": "Create it in Lumo under API > API keys. Leave empty to keep the current key and only change its expiry.",
-          "expires_in": "Pick the lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
+          "expires_in": "Select the lifetime for the key you have just created, or choose \"Custom date\" to enter the exact date below. Home Assistant will warn you 14 and 3 days before the key expires.",
           "expires": "Shows the expiry date currently saved. You can edit this manually, or select any of the preset options above, or choose \"Not set\" to clear it and disable reminders. You will only see the changes after submitting."
         }
       }
     },
     "error": {
-      "invalid_auth": "The Lumo API rejected this key.",
+      "invalid_auth": "The Lumo API rejected this key: {message}",
       "cannot_connect": "Could not reach the Lumo API.",
-      "rate_limited": "The Lumo API is rate limiting this key. Try again in a moment.",
-      "api_error": "The Lumo API returned an error. See the log for details.",
+      "rate_limited": "The Lumo API is limiting this key: {message}",
+      "api_error": "The Lumo API returned an error: {message}",
       "expiry_in_past": "This date has already passed.",
       "expiry_required": "Enter the date, or choose another option above."
     },

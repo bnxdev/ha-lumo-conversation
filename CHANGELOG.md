@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Errors now show the reason the Lumo API gives. Only a rejected key (HTTP 401) will ask for a new key.
+
 ## 1.2.0 - 2026-12-19
 
 - **Breaking change:** Remove legacy `AbstractConversationAgent` / `conversation.async_set_agent` registration. Anyone referencing `agent_id` by config entry ID in automations or pipelines must switch to the entity ID (for example `conversation.proton_lumo_conversation`).

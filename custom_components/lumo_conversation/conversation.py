@@ -366,7 +366,8 @@ class LumoConversationEntity(conversation.ConversationEntity):
             except LumoAuthError as err:
                 self.entry.async_start_reauth(self.hass)
                 raise HomeAssistantError(
-                    "The Lumo API key was rejected. Enter a new key to continue."
+                    f"The Lumo API rejected the key: {err}. "
+                    "Enter a new key to continue."
                 ) from err
             except LumoError as err:
                 LOGGER.error("Error talking to the Lumo API: %s", err)

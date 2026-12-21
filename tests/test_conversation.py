@@ -149,21 +149,8 @@ async def test_history_is_kept(hass: HomeAssistant, config_entry, fake_stream) -
 
 
 async def test_api_error(hass: HomeAssistant, config_entry, fake_stream) -> None:
-    """An API error gives an error response instead of a crash."""
+    """An API error gives an error response with the reason the API gave."""
     fake_stream.responses = [LumoApiError("boom", 500)]
-
-    result = await conversation.async_converse(
-        hass, "hi", None, Context(), agent_id=AGENT
-    )
-
-    assert result.response.response_type == intent.IntentResponseType.ERROR
-
-
-async def test_auth_error_starts_reauth(
-    hass: HomeAssistant, config_entry, fake_stream
-) -> None:
-    """A rejected key starts the reauthentication flow."""
-    fake_stream.responses = [LumoAuthError("nope")]
 
     result = await conversation.async_converse(
         hass, "hi", None, Context(), agent_id=AGENT
@@ -171,6 +158,23 @@ async def test_auth_error_starts_reauth(
     await hass.async_block_till_done()
 
     assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert "boom" in result.response.speech["plain"]["speech"]
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+
+
+async def test_auth_error_starts_reauth(
+    hass: HomeAssistant, config_entry, fake_stream
+) -> None:
+    """A rejected key starts the reauthentication flow."""
+    fake_stream.responses = [LumoAuthError("Invalid or expired API key")]
+
+    result = await conversation.async_converse(
+        hass, "hi", None, Context(), agent_id=AGENT
+    )
+    await hass.async_block_till_done()
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert "Invalid or expired API key" in result.response.speech["plain"]["speech"]
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 

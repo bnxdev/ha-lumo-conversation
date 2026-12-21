@@ -54,15 +54,15 @@ async def test_user_flow(hass: HomeAssistant) -> None:
 
 
 @pytest.mark.parametrize(
-    ("error", "expected"),
+    ("error", "expected", "message"),
     [
-        (LumoAuthError("x"), "invalid_auth"),
-        (LumoConnectionError("x"), "cannot_connect"),
-        (LumoApiError("x", 429), "rate_limited"),
-        (LumoApiError("x", 500), "api_error"),
+        (LumoAuthError("Invalid or expired API key"), "invalid_auth", True),
+        (LumoConnectionError("x"), "cannot_connect", False),
+        (LumoApiError("x", 429), "rate_limited", True),
+        (LumoApiError("x", 500), "api_error", True),
     ],
 )
-async def test_user_flow_errors(hass: HomeAssistant, error, expected) -> None:
+async def test_user_flow_errors(hass: HomeAssistant, error, expected, message) -> None:
     """Each failure shows its own message and the form stays open."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
@@ -73,6 +73,10 @@ async def test_user_flow_errors(hass: HomeAssistant, error, expected) -> None:
         )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": expected}
+    # The reason the API gave is available to the error text.
+    assert (result["description_placeholders"] or {}) == (
+        {"message": str(error)} if message else {}
+    )
 
 
 async def test_reauth(hass: HomeAssistant, config_entry) -> None:

@@ -130,18 +130,25 @@ DEFAULT_OPTIONS = {
 }
 
 
-async def _async_validate_key(hass: HomeAssistant, api_key: str) -> dict[str, str]:
-    """Check an API key and return the form errors, empty when it works."""
+async def _async_validate_key(
+    hass: HomeAssistant, api_key: str, placeholders: dict[str, str]
+) -> dict[str, str]:
+    """Check an API key and return the form errors, empty when it works.
+
+    The reason the API gave is put in ``placeholders``, for the error texts
+    that show it.
+    """
     client = LumoClient(async_get_clientsession(hass), api_key)
     try:
         await client.async_validate_key()
-    except LumoAuthError:
-        return {"base": "invalid_auth"}
     except LumoConnectionError:
         return {"base": "cannot_connect"}
-    except LumoApiError as err:
+    except LumoError as err:
+        placeholders["message"] = str(err)
+        if isinstance(err, LumoAuthError):
+            return {"base": "invalid_auth"}
         LOGGER.warning("Lumo API refused the key check: %s", err)
-        if err.status == 429:
+        if isinstance(err, LumoApiError) and err.status == 429:
             return {"base": "rate_limited"}
         return {"base": "api_error"}
     return {}
@@ -157,12 +164,13 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Ask for the API key."""
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         if user_input is not None:
             api_key = user_input[CONF_API_KEY].strip()
             self._async_abort_entries_match({CONF_API_KEY: api_key})
             resolved = _resolve_expiry(user_input)
             errors = _expiry_errors(resolved) or await _async_validate_key(
-                self.hass, api_key
+                self.hass, api_key, placeholders
             )
             if not errors:
                 return self.async_create_entry(
@@ -174,6 +182,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(_key_schema(), user_input),
             errors=errors,
+            description_placeholders=placeholders,
         )
 
     async def async_step_reauth(
@@ -187,6 +196,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Ask for a new API key."""
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         entry = self._get_reauth_entry()
         if user_input is not None:
             api_key = user_input[CONF_API_KEY].strip()
@@ -194,7 +204,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._async_abort_entries_match({CONF_API_KEY: api_key})
             resolved = _resolve_expiry(user_input)
             errors = _expiry_errors(resolved) or await _async_validate_key(
-                self.hass, api_key
+                self.hass, api_key, placeholders
             )
             if not errors:
                 # The whole data is replaced: the old expiry date belonged to
@@ -206,6 +216,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="reauth_confirm",
             data_schema=self.add_suggested_values_to_schema(_key_schema(), user_input),
             errors=errors,
+            description_placeholders=placeholders,
         )
 
     async def async_step_reconfigure(
@@ -217,6 +228,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
         change the date.
         """
         errors: dict[str, str] = {}
+        placeholders: dict[str, str] = {}
         entry = self._get_reconfigure_entry()
         if user_input is not None:
             new_key = user_input.get(CONF_API_KEY, "").strip()
@@ -225,7 +237,9 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
             resolved = _resolve_expiry(user_input)
             errors = _expiry_errors(resolved)
             if new_key and not errors:
-                errors = await _async_validate_key(self.hass, new_key)
+                errors = await _async_validate_key(
+                    self.hass, new_key, placeholders
+                )
             if not errors:
                 return self.async_update_reload_and_abort(
                     entry,
@@ -246,6 +260,7 @@ class LumoConfigFlow(ConfigFlow, domain=DOMAIN):
                 },
             ),
             errors=errors,
+            description_placeholders=placeholders,
         )
 
     @staticmethod

@@ -47,16 +47,13 @@ class LumoAuthError(LumoError):
 class LumoApiError(LumoError):
     """The API returned an error."""
 
-    def __init__(
-        self, message: str, status: int | None = None, code: int | None = None
-    ) -> None:
-        """Initialize the error with the HTTP status and Proton's error code."""
+    def __init__(self, message: str, status: int | None = None) -> None:
+        """Initialize the error with the HTTP status, if there was one."""
         super().__init__(message)
         self.status = status
-        self.code = code
 
 
-def _error_message(body: str, status: int) -> str:
+def _error_message(body: str, status: int | None) -> str:
     """Extract a readable message from an error body."""
     try:
         data = json.loads(body)
@@ -74,16 +71,21 @@ def _error_message(body: str, status: int) -> str:
             return error
         if isinstance(data.get("message"), str):
             return data["message"]
-    return body.strip()[:200] or f"HTTP {status}"
+    return body.strip()[:200] or (f"HTTP {status}" if status else "Unknown error")
 
 
-def _error_code(body: str) -> int | None:
-    """Extract Proton's numeric error code from an error body."""
-    try:
-        code = json.loads(body).get("Code")
-    except (ValueError, AttributeError):
-        return None
-    return code if isinstance(code, int) else None
+def _error_from_body(body: str, status: int | None) -> LumoError:
+    """Build the error that an error body stands for.
+
+    Only 401 is taken to mean the key. The API's errors are not documented,
+    so every other error keeps the message the API gave rather than being
+    given a meaning here. ``status`` is None for an error sent inside a
+    response stream.
+    """
+    message = _error_message(body, status)
+    if status == 401:
+        return LumoAuthError(message)
+    return LumoApiError(message, status)
 
 
 async def _read_bounded(resp: aiohttp.ClientResponse, limit: int) -> bytes:
@@ -108,10 +110,7 @@ async def _raise_for_status(resp: aiohttp.ClientResponse) -> None:
         body = raw_body.decode(resp.charset or "utf-8", errors="replace")
     except LookupError:
         body = raw_body.decode("utf-8", errors="replace")
-    message = _error_message(body, resp.status)
-    if resp.status in (401, 403):
-        raise LumoAuthError(message)
-    raise LumoApiError(message, resp.status, _error_code(body))
+    raise _error_from_body(body, resp.status)
 
 
 class LumoClient:
@@ -216,10 +215,7 @@ class LumoClient:
                     if "choices" not in chunk and (
                         "error" in chunk or "Error" in chunk
                     ):
-                        raise LumoApiError(
-                            _error_message(data, resp.status),
-                            code=_error_code(data),
-                        )
+                        raise _error_from_body(data, None)
                     if "choices" in chunk or "usage" in chunk:
                         yield chunk
         except (aiohttp.ClientError, TimeoutError) as err:
