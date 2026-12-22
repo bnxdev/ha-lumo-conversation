@@ -58,4 +58,6 @@ To run the tests against one of the older releases, name its test package as the
 TEST_PACKAGE="pytest-homeassistant-custom-component==0.13.316" bash .github/actions/setup-ha/install.sh
 ```
 
+The two test packages do not work side by side, so the script removes the one it was not asked for. An environment set up with one can be moved to the other by running the script again.
+
 The Python version each release needs is the `requires_python` field of the [`homeassistant` releases on PyPI](https://pypi.org/project/homeassistant/#history).

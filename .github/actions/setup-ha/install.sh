@@ -16,6 +16,17 @@ set -euo pipefail
 TEST_PACKAGE="${TEST_PACKAGE:-pytest-homeassistant}"
 REQUIREMENTS="${REQUIREMENTS:-requirements_test.txt}"
 
+# The two test packages do not work side by side: both load themselves into
+# pytest, and the one left behind fails against the Home Assistant release of
+# the other. An environment that was set up with the other one loses it here.
+case "$TEST_PACKAGE" in
+  pytest-homeassistant-custom-component*) other="pytest-homeassistant" ;;
+  *) other="pytest-homeassistant-custom-component" ;;
+esac
+if uv pip show --quiet "$other" 2> /dev/null; then
+  uv pip uninstall "$other"
+fi
+
 # A small file in the temporary folder, which the runner clears itself.
 conversation="$(mktemp)"
 
