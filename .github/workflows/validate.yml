@@ -77,7 +77,9 @@ jobs:
           python-version: ${{ matrix.python }}
           test-package: ${{ matrix.test-package }}
           extra: ${{ matrix.extra }}
-      - run: pytest
+      # Prints the lines no test ran, and fails when less than 90% of the
+      # integration is covered. Settings are in pyproject.toml.
+      - run: pytest --cov --cov-fail-under=90
 
   # One check with a fixed name that stands for the whole matrix. Require this
   # one in the branch protection: the names of the matrix rows change whenever

@@ -24,6 +24,14 @@ The settings are in [`pyproject.toml`](../pyproject.toml), and the same checks r
 
 Supply a Lumo API key in the `LUMO_API_KEY` environment variable to run the optional live tests.
 
+To see which lines no test ran:
+
+```sh
+pytest --cov
+```
+
+Each pull request fails when less than 90% of the integration is covered.
+
 ## Reference
 
 Each pull request is tested against these Home Assistant releases:

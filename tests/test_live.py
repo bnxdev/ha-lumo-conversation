@@ -2,8 +2,8 @@
 
 Skipped unless LUMO_API_KEY is set. They check what the integration assumes
 about the API, to notice when Lumo changes it: the model list, how a bad key
-is refused, and the shape of streamed answers and tool calls. A full run sends
-four small lumo-lite requests.
+is refused, and the shape of streamed answers, reasoning and tool calls. A full
+run sends five small lumo-lite requests.
 """
 
 from __future__ import annotations
@@ -176,6 +176,32 @@ async def test_live_chat_completion(session: aiohttp.ClientSession) -> None:
         if usage := chunk.get("usage"):
             assert isinstance(usage.get("prompt_tokens"), int)
             assert isinstance(usage.get("completion_tokens"), int)
+
+
+async def test_live_reasoning(session: aiohttp.ClientSession) -> None:
+    """With a reasoning effort, the reasoning is streamed as text in delta.reasoning.
+
+    The API documentation does not name the field, so this is what tells when
+    it changes.
+    """
+    client = LumoClient(session, API_KEY)
+    payload = {
+        **_user("What is 17 times 23? Answer with the number only."),
+        "reasoning_effort": "medium",
+    }
+
+    deltas = [
+        choice.get("delta") or {}
+        async for chunk in client.async_stream_chat(payload)
+        for choice in chunk.get("choices") or []
+    ]
+
+    reasoning = [d["reasoning"] for d in deltas if d.get("reasoning")]
+    assert reasoning, f"no reasoning in the delta keys {sorted(set().union(*deltas))}"
+    assert all(isinstance(part, str) for part in reasoning)
+    print("Lumo reasoned:", "".join(reasoning))
+    # The answer still follows the reasoning.
+    assert "391" in "".join(d["content"] for d in deltas if d.get("content"))
 
 
 async def test_live_tool_call(session: aiohttp.ClientSession) -> None:
