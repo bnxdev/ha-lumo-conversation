@@ -1,5 +1,10 @@
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# Keeps the pytest plugin of respx from loading. It imports httpx, and Home
+# Assistant 2026.12 refuses to start once httpx is imported: it has to put
+# httpx2 in its place first. Which of the two plugins loads first differs from
+# one machine to the next. The mocks of respx still work without its plugin.
+addopts = "-p no:respx"
 testpaths = ["tests"]
 
 [tool.coverage.run]
