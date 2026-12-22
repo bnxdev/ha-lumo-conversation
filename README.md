@@ -57,7 +57,7 @@ Choose **Configure** on the integration to change:
 
 ### Key expiry
 
-Lumo API keys expire (between 30 days to a year) but currently the API does not report when.
+Lumo API keys expire (between 30 days and a year) but currently the API does not report when.
 
 Therefore, you can optionally set an expiry date which will generate a warning (in **Settings > Repairs**) 14 days before the key expires, and again as an error 3 days before.
 

@@ -2,8 +2,8 @@
 
 Skipped unless LUMO_API_KEY is set. They check what the integration assumes
 about the API, to notice when Lumo changes it: the model list, how a bad key
-is refused, and the shape of streamed answers and tool calls. A full run sends
-four small lumo-lite requests.
+is refused, and the shape of streamed answers, reasoning and tool calls. A full
+run sends five small lumo-lite requests.
 """
 
 from __future__ import annotations
@@ -17,11 +17,6 @@ from unittest.mock import patch
 
 import aiohttp
 import pytest
-from pytest_homeassistant_custom_component import plugins
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_mock_service,
-)
 import pytest_socket
 
 from custom_components.lumo_conversation.client import (
@@ -35,6 +30,8 @@ from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import entity_registry as er, intent, llm
 from homeassistant.setup import async_setup_component
+
+from .common import MockConfigEntry, async_mock_service, plugins
 
 API_KEY = os.environ.get("LUMO_API_KEY")
 
@@ -176,6 +173,38 @@ async def test_live_chat_completion(session: aiohttp.ClientSession) -> None:
         if usage := chunk.get("usage"):
             assert isinstance(usage.get("prompt_tokens"), int)
             assert isinstance(usage.get("completion_tokens"), int)
+
+
+async def test_live_reasoning(session: aiohttp.ClientSession) -> None:
+    """The reasoning of a model is streamed in delta.reasoning.
+
+    The API documentation does not name the field, so this is what tells when
+    it changes. Lumo does not reason every time it is allowed to, so no
+    reasoning is expected here, only its field: the deltas have it either
+    way, as null while there is none.
+    """
+    client = LumoClient(session, API_KEY)
+    payload = {
+        **_user("What is 17 times 23? Answer with the number only."),
+        "reasoning_effort": "medium",
+    }
+
+    deltas = [
+        choice.get("delta") or {}
+        async for chunk in client.async_stream_chat(payload)
+        for choice in chunk.get("choices") or []
+    ]
+
+    assert any("reasoning" in delta for delta in deltas), (
+        f"no reasoning field in the delta keys {sorted(set().union(*deltas))}"
+    )
+    # The integration reads it as it reads the answer: a string, or a list of
+    # text parts.
+    reasoning = [d["reasoning"] for d in deltas if d.get("reasoning") is not None]
+    assert all(isinstance(part, (str, list)) for part in reasoning)
+    print("Lumo reasoned:", reasoning or "not this time")
+    # An answer comes with or without reasoning.
+    assert any(d.get("content") for d in deltas)
 
 
 async def test_live_tool_call(session: aiohttp.ClientSession) -> None:

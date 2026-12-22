@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Compare with the Python the newest test package requires
         run: |
-          required="$(curl -fsS https://pypi.org/pypi/pytest-homeassistant-custom-component/json \
+          required="$(curl -fsS https://pypi.org/pypi/pytest-homeassistant/json \
             | jq -r .info.requires_python | grep -oE '3\.[0-9]+' | head -n 1)"
           used="$(grep -oE '^ +python(-version)?: "3\.[0-9]+"' .github/workflows/validate.yml \
             | grep -oE '3\.[0-9]+' | sort -V | tail -n 1)"
@@ -38,13 +38,13 @@ jobs:
             echo "An issue is already open."
             exit 0
           fi
-          gh issue create --title "$title" --body "The newest \`pytest-homeassistant-custom-component\` requires Python $required, but \`.github/workflows/validate.yml\` only goes up to $used.
+          gh issue create --title "$title" --body "The newest \`pytest-homeassistant\` requires Python $required, but \`.github/workflows/validate.yml\` only goes up to $used.
 
           Until this is updated, the \`latest\` matrix row and the \`live\` job test the last Home Assistant release that still runs on Python $used, not the newest one.
 
           To do:
 
-          - [ ] Turn the \`latest\` row into a pinned \"last on Python $used\" row (leave \`test-package\` unset once to see which version it installs, then pin that).
+          - [ ] Turn the \`latest\` row into a pinned \"last on Python $used\" row (leave \`test-package\` unset once to see which Home Assistant it installs, then set it to \`pytest-homeassistant==\` and that version).
           - [ ] Add a new \`latest\` row on Python $required.
           - [ ] Set \`python-version\` of the \`live\` job to $required.
           - [ ] Update the table of tested versions in docs/development.md."

@@ -15,11 +15,12 @@ from custom_components.lumo_conversation.client import LumoApiError, LumoAuthErr
 from custom_components.lumo_conversation.const import DOMAIN, MAX_TOOL_ITERATIONS
 from homeassistant.components import conversation
 from homeassistant.config_entries import SOURCE_REAUTH
+from homeassistant.const import CONF_LLM_HASS_API
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import chat_session, intent
+from homeassistant.helpers import intent
 
-from .conftest import text_chunk
+from .conftest import open_chat_session, text_chunk
 
 AGENT = "conversation.proton_lumo_conversation"
 LOGGER_NAME = "custom_components.lumo_conversation"
@@ -152,6 +153,66 @@ async def test_whole_tool_calls_without_index(
     assert [m["tool_call_id"] for m in messages[3:]] == ["a", "b"]
 
 
+async def test_tool_call_continued_without_index_or_id(
+    hass: HomeAssistant, config_entry, fake_stream
+) -> None:
+    """Arguments that follow with neither index nor id belong to the latest call."""
+    fake_stream.responses = [
+        [
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [
+                                {
+                                    "id": "call_1",
+                                    "function": {
+                                        "name": "HassTurnOn",
+                                        "arguments": '{"name": ',
+                                    },
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+            {
+                "choices": [
+                    {
+                        "delta": {
+                            "tool_calls": [{"function": {"arguments": '"lamp"}'}}]
+                        },
+                        "finish_reason": "tool_calls",
+                    }
+                ]
+            },
+        ],
+        [text_chunk("Ok", "stop")],
+    ]
+
+    await conversation.async_converse(hass, "do it", None, Context(), agent_id=AGENT)
+
+    [call] = fake_stream.payloads[1]["messages"][2]["tool_calls"]
+    assert call["id"] == "call_1"
+    assert json.loads(call["function"]["arguments"]) == {"name": "lamp"}
+
+
+async def test_unknown_llm_api_is_answered_without_a_request(
+    hass: HomeAssistant, config_entry, fake_stream
+) -> None:
+    """When Home Assistant cannot prepare the chosen API, its error is the reply."""
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_LLM_HASS_API: ["no_such_api"]}
+    )
+
+    result = await conversation.async_converse(
+        hass, "hi", None, Context(), agent_id=AGENT
+    )
+
+    assert result.response.response_type == intent.IntentResponseType.ERROR
+    assert fake_stream.payloads == []
+
+
 async def test_history_is_kept(hass: HomeAssistant, config_entry, fake_stream) -> None:
     """A follow-up in the same conversation carries the earlier turns."""
     fake_stream.responses = [[text_chunk("One", "stop")], [text_chunk("Two", "stop")]]
@@ -265,7 +326,7 @@ async def test_image_attachment_encoded_once_across_tool_iterations(
         patch.object(
             conv_mod, "_encode_attachment", wraps=conv_mod._encode_attachment
         ) as encode_spy,
-        chat_session.async_get_chat_session(hass) as session,
+        open_chat_session(hass) as session,
         conversation.async_get_chat_log(hass, session) as chat_log,
     ):
         chat_log.async_add_user_content(
@@ -307,7 +368,7 @@ async def test_non_image_attachment_rejected(
     pdf_path.write_bytes(b"%PDF-1.4")
 
     with (
-        chat_session.async_get_chat_session(hass) as session,
+        open_chat_session(hass) as session,
         conversation.async_get_chat_log(hass, session) as chat_log,
     ):
         chat_log.async_add_user_content(
@@ -474,7 +535,7 @@ async def test_reasoning_tokens_forwarded_to_thinking_content(
     ]
 
     with (
-        chat_session.async_get_chat_session(hass) as session,
+        open_chat_session(hass) as session,
         conversation.async_get_chat_log(hass, session) as chat_log,
     ):
         result = await conversation.async_converse(

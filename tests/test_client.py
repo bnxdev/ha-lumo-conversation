@@ -480,3 +480,40 @@ async def test_timeout_is_not_retried(monkeypatch: pytest.MonkeyPatch) -> None:
         await _chat(handler)
 
     assert len(requests) == 1
+
+
+async def test_stream_without_final_newline() -> None:
+    """The last event is still read when the stream ends without a newline."""
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        await resp.write(
+            b'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n'
+            b'data: {"choices":[{"delta":{"content":"!"}}]}'
+        )
+        return resp
+
+    chunks = await _chat(handler)
+
+    assert [c["choices"][0]["delta"]["content"] for c in chunks] == ["Hi", "!"]
+
+
+async def test_unusable_events_are_skipped() -> None:
+    """Data that is not JSON, not an object or not a chunk is passed over."""
+
+    async def handler(request: web.Request) -> web.StreamResponse:
+        resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await resp.prepare(request)
+        await resp.write(
+            b"data: not json\n\n"
+            b"data: 42\n\n"
+            b'data: {"something":"else"}\n\n'
+            b'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n'
+            b"data: [DONE]\n\n"
+        )
+        return resp
+
+    chunks = await _chat(handler)
+
+    assert [c["choices"][0]["delta"]["content"] for c in chunks] == ["Hi"]

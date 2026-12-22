@@ -27,7 +27,7 @@ DEFAULT_REASONING_EFFORT = "none"
 REASONING_EFFORTS = ["none", "medium", "high", "max"]
 
 # Used when the model list cannot be fetched.
-FALLBACK_MODELS = ["lumo-lite", "lumo-max"]
+FALLBACK_MODELS = ["lumo-lite", "lumo-max", "apertus-15"]
 
 # Upper bound on model <-> tool round trips for a single user message.
 MAX_TOOL_ITERATIONS = 10

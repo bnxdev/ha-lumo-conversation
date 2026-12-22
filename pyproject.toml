@@ -2,6 +2,14 @@
 asyncio_mode = "auto"
 testpaths = ["tests"]
 
+[tool.coverage.run]
+# Used by "pytest --cov".
+source = ["custom_components"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+
 [tool.ruff]
 # The oldest Python that a supported Home Assistant release runs on.
 target-version = "py313"

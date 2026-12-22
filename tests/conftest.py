@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import copy
+import inspect
 from typing import Any
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.lumo_conversation.const import DOMAIN
 from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import llm
+from homeassistant.helpers import chat_session, llm
 from homeassistant.setup import async_setup_component
+
+from .common import MockConfigEntry
 
 
 @pytest.fixture(autouse=True)
@@ -75,3 +77,14 @@ def text_chunk(text: str, finish: str | None = None) -> dict[str, Any]:
     return {
         "choices": [{"index": 0, "delta": {"content": text}, "finish_reason": finish}]
     }
+
+
+def open_chat_session(hass: HomeAssistant):
+    """Open a chat session that belongs to no user, for a test that fills the log.
+
+    Home Assistant 2026.12 asks which user a session is for. 2026.10 and older
+    do not take the answer.
+    """
+    if "context" in inspect.signature(chat_session.async_get_chat_session).parameters:
+        return chat_session.async_get_chat_session(hass, context=None)
+    return chat_session.async_get_chat_session(hass)
