@@ -17,7 +17,8 @@ The integration is available in:
 - Portuguese
 - Portuguese (Brazil)
 - Russian
-- Spanish and Swedish. 
+- Spanish
+- Swedish 
 
 Home Assistant picks the one that matches your language.
 

@@ -1,4 +1,7 @@
-# Brings in Home Assistant: each release of this package is built for one
-# Home Assistant release. What else the tests need depends on that release
-# and is added by .github/actions/setup-ha/install.sh.
-pytest-homeassistant-custom-component
+# The package that brings in Home Assistant and its test helpers is not listed
+# here: which one it is depends on the Home Assistant release. It is installed
+# by .github/actions/setup-ha/install.sh, with what else the tests need for
+# that release.
+
+# For "pytest --cov". Not pinned: the older test package pins its own version.
+pytest-cov

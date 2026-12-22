@@ -18,9 +18,9 @@ from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import CONF_LLM_HASS_API
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import chat_session, intent
+from homeassistant.helpers import intent
 
-from .conftest import text_chunk
+from .conftest import open_chat_session, text_chunk
 
 AGENT = "conversation.proton_lumo_conversation"
 LOGGER_NAME = "custom_components.lumo_conversation"
@@ -326,7 +326,7 @@ async def test_image_attachment_encoded_once_across_tool_iterations(
         patch.object(
             conv_mod, "_encode_attachment", wraps=conv_mod._encode_attachment
         ) as encode_spy,
-        chat_session.async_get_chat_session(hass) as session,
+        open_chat_session(hass) as session,
         conversation.async_get_chat_log(hass, session) as chat_log,
     ):
         chat_log.async_add_user_content(
@@ -368,7 +368,7 @@ async def test_non_image_attachment_rejected(
     pdf_path.write_bytes(b"%PDF-1.4")
 
     with (
-        chat_session.async_get_chat_session(hass) as session,
+        open_chat_session(hass) as session,
         conversation.async_get_chat_log(hass, session) as chat_log,
     ):
         chat_log.async_add_user_content(
@@ -535,7 +535,7 @@ async def test_reasoning_tokens_forwarded_to_thinking_content(
     ]
 
     with (
-        chat_session.async_get_chat_session(hass) as session,
+        open_chat_session(hass) as session,
         conversation.async_get_chat_log(hass, session) as chat_log,
     ):
         result = await conversation.async_converse(

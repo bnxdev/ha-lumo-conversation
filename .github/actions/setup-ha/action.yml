@@ -9,9 +9,9 @@ inputs:
     required: true
   test-package:
     description: >-
-      Version of pytest-homeassistant-custom-component, such as "==0.13.272".
-      Each of its releases is built for one Home Assistant release, so this
-      selects the Home Assistant version. Empty for the newest.
+      The package that brings in Home Assistant and its test helpers, such as
+      "pytest-homeassistant-custom-component==0.13.272" which is paired for
+      one Home Assistant release. Empty for the newest pytest-homeassistant.
     default: ""
   requirements:
     description: The requirements file to install.

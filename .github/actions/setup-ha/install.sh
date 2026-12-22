@@ -3,27 +3,27 @@
 #
 # Used by the action next to it, and by hand in a virtual environment, see
 # docs/development.md. Needs uv. Takes its settings from the environment:
-#   TEST_PACKAGE  version of pytest-homeassistant-custom-component, such as
-#                 "==0.13.272". Empty for the newest.
+#   TEST_PACKAGE  the package that brings in Home Assistant and its test
+#                 helpers. Each of its releases is built for one Home Assistant
+#                 release. The newest pytest-homeassistant when not set. Home
+#                 Assistant releases before 2026.11 need its predecessor, such
+#                 as "pytest-homeassistant-custom-component==0.13.272".
 #   REQUIREMENTS  the requirements file to install. requirements_test.txt
 #                 when not set.
 #   EXTRA         one more requirement. Empty for none.
 set -euo pipefail
 
+TEST_PACKAGE="${TEST_PACKAGE:-pytest-homeassistant}"
 REQUIREMENTS="${REQUIREMENTS:-requirements_test.txt}"
 
-# Two small files in the temporary folder, which the runner clears itself.
-pin="$(mktemp)"
+# A small file in the temporary folder, which the runner clears itself.
 conversation="$(mktemp)"
-
-# Holds the test package at the version asked for, in both installs below.
-echo "pytest-homeassistant-custom-component${TEST_PACKAGE:-}" > "$pin"
 
 # Two installs. The first brings in Home Assistant, which holds the list of
 # versions it was shipped with. The second moves everything else to those
 # versions: without it, newer releases of its dependencies are installed, and
 # the test package may not work with them.
-uv pip install -c "$pin" -r "$REQUIREMENTS"
+uv pip install "$TEST_PACKAGE" -r "$REQUIREMENTS"
 
 ha="$(python -c 'import importlib.util, pathlib; print(pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent)')"
 # What the conversation component of this release requires. The tests load
@@ -33,7 +33,7 @@ python -c 'import json, sys; print(*json.load(open(sys.argv[1]))["requirements"]
 
 uv pip install \
   -c "$ha/package_constraints.txt" \
-  -c "$pin" \
+  "$TEST_PACKAGE" \
   -r "$REQUIREMENTS" \
   -r "$conversation" \
   ${EXTRA:+"$EXTRA"}

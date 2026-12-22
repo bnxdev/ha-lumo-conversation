@@ -5,8 +5,6 @@ from __future__ import annotations
 from datetime import timedelta
 import json
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
-
 from custom_components.lumo_conversation.const import CONF_EXPIRES, DOMAIN
 from custom_components.lumo_conversation.diagnostics import (
     async_get_config_entry_diagnostics,
@@ -15,6 +13,8 @@ from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 from homeassistant.util import dt as dt_util
+
+from .common import MockConfigEntry
 
 
 async def test_diagnostics_leave_out_what_is_private(hass: HomeAssistant) -> None:

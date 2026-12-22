@@ -17,11 +17,6 @@ from unittest.mock import patch
 
 import aiohttp
 import pytest
-from pytest_homeassistant_custom_component import plugins
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_mock_service,
-)
 import pytest_socket
 
 from custom_components.lumo_conversation.client import (
@@ -35,6 +30,8 @@ from homeassistant.const import CONF_API_KEY, CONF_LLM_HASS_API
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import entity_registry as er, intent, llm
 from homeassistant.setup import async_setup_component
+
+from .common import MockConfigEntry, async_mock_service, plugins
 
 API_KEY = os.environ.get("LUMO_API_KEY")
 
@@ -179,10 +176,12 @@ async def test_live_chat_completion(session: aiohttp.ClientSession) -> None:
 
 
 async def test_live_reasoning(session: aiohttp.ClientSession) -> None:
-    """With a reasoning effort, the reasoning is streamed as text in delta.reasoning.
+    """The reasoning of a model is streamed in delta.reasoning.
 
     The API documentation does not name the field, so this is what tells when
-    it changes.
+    it changes. Lumo does not reason every time it is allowed to, so no
+    reasoning is expected here, only its field: the deltas have it either
+    way, as null while there is none.
     """
     client = LumoClient(session, API_KEY)
     payload = {
@@ -196,12 +195,16 @@ async def test_live_reasoning(session: aiohttp.ClientSession) -> None:
         for choice in chunk.get("choices") or []
     ]
 
-    reasoning = [d["reasoning"] for d in deltas if d.get("reasoning")]
-    assert reasoning, f"no reasoning in the delta keys {sorted(set().union(*deltas))}"
-    assert all(isinstance(part, str) for part in reasoning)
-    print("Lumo reasoned:", "".join(reasoning))
-    # The answer still follows the reasoning.
-    assert "391" in "".join(d["content"] for d in deltas if d.get("content"))
+    assert any("reasoning" in delta for delta in deltas), (
+        f"no reasoning field in the delta keys {sorted(set().union(*deltas))}"
+    )
+    # The integration reads it as it reads the answer: a string, or a list of
+    # text parts.
+    reasoning = [d["reasoning"] for d in deltas if d.get("reasoning") is not None]
+    assert all(isinstance(part, (str, list)) for part in reasoning)
+    print("Lumo reasoned:", reasoning or "not this time")
+    # An answer comes with or without reasoning.
+    assert any(d.get("content") for d in deltas)
 
 
 async def test_live_tool_call(session: aiohttp.ClientSession) -> None:

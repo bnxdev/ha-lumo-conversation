@@ -5,10 +5,6 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from pytest_homeassistant_custom_component.common import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.lumo_conversation.const import (
     CONF_EXPIRES,
@@ -19,6 +15,8 @@ from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
+
+from .common import MockConfigEntry, async_fire_time_changed
 
 ISSUES = ("key_expiring", "key_expiring_soon", "key_expired")
 

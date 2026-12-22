@@ -53,18 +53,19 @@ jobs:
       fail-fast: false
       matrix:
         # Each release of the test package is built for one Home Assistant
-        # release, so pinning it selects the Home Assistant version.
+        # release. Home Assistant publishes it as pytest-homeassistant since 2026.11;
+        # the releases before that use pytest-homeassistant-custom-component.
         include:
           # Oldest supported release, see hacs.json.
           - ha: "2025.8.3"
             python: "3.13"
-            test-package: "==0.13.272"
+            test-package: "pytest-homeassistant-custom-component==0.13.272"
             # Newer versions break the aiodns of this release.
             extra: "pycares<5"
           # Last release that runs on Python 3.13.
           - ha: "2026.2.3"
             python: "3.13"
-            test-package: "==0.13.316"
+            test-package: "pytest-homeassistant-custom-component==0.13.316"
           - ha: latest
             python: "3.14"
     steps:
